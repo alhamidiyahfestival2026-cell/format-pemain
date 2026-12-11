@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin Futsal AHA FEST 2026</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, Arial, sans-serif; background: #0b3d2e; color: #14231d; padding: 16px; }
+main { max-width: 680px; margin: auto; }
+h1 { color: white; text-align: center; font-size: 1.4rem; padding: 18px 0; }
+h2 { color: #0b3d2e; font-size: 1.05rem; margin-bottom: 12px; }
+section { background: white; border-radius: 12px; padding: 15px; margin-bottom: 15px; }
+[hidden] { display: none !important; }
+label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: 12px; }
+input, select { width: 100%; min-width: 0; padding: 11px; font-size: 16px; border: 1px solid #b9c8c1; border-radius: 8px; margin-top: 5px; background: white; }
+.table-wrap { overflow-x: auto; width: 100%; }
+table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+th, td { padding: 8px 4px; border-bottom: 1px solid #e3ebe7; text-align: center; }
+td.kiri, th.kiri { text-align: left; }
+td input { width: 55px; padding: 9px 3px; margin: 0; text-align: center; }
+small { display: block; color: #5b6f66; font-size: .75rem; margin-top: 4px; }
+button { width: 100%; padding: 13px; font-size: 1rem; font-weight: 700; border: 0; border-radius: 10px; background: #f4b400; color: #14231d; cursor: pointer; margin-top: 10px; }
+button:disabled { opacity: .6; cursor: wait; }
+button.secondary { background: #e7efeb; }
+#status { position: sticky; bottom: 8px; padding: 12px; border-radius: 8px; font-weight: 600; text-align: center; background: white; }
+#status:empty { display: none; }
+#status.ok { background: #d9f5e3; color: #11602f; }
+#status.err { background: #fde2e1; color: #8f1d17; }
+.akun { color: white; text-align: center; font-size: .8rem; margin-bottom: 12px; }
+
+/* Jadwal */
+.chips { display: flex; gap: 8px; margin-bottom: 10px; }
+.chips button { width: auto; margin: 0; padding: 8px 18px; font-size: .85rem; background: #e7efeb; border-radius: 20px; }
+.chips button.aktif { background: #0b3d2e; color: white; }
+#chipsHari button { flex: 1; padding: 9px 4px; }
+.nama-hari { font-size: .8rem; font-weight: 700; color: #5b6f66; margin: -2px 0 10px; }
+.daftar { max-height: 380px; overflow-y: auto; border: 1px solid #e3ebe7; border-radius: 10px; padding: 6px; }
+.ishoma { text-align: center; font-size: .72rem; font-weight: 700; letter-spacing: 1px; color: #7a3b52; background: #f3e3e8; border-radius: 6px; padding: 4px; margin: 4px 0 8px; }
+.laga { display: grid; grid-template-columns: 88px 1fr; gap: 8px; width: 100%; margin: 0 0 6px; padding: 10px; background: #f4f8f6; border: 2px solid transparent; border-radius: 10px; font-size: .88rem; font-weight: 500; text-align: left; color: #14231d; }
+.laga.aktif { border-color: #f4b400; background: #fff8e0; }
+.laga.ket { background: #f1f1f1; color: #6b7a73; cursor: default; }
+.laga.ket.tutup { background: #fde2e1; color: #8f1d17; }
+.jam { font-weight: 700; font-size: .8rem; color: #0b3d2e; }
+.lap { display: inline-block; font-size: .68rem; font-weight: 700; background: #0b3d2e; color: white; border-radius: 4px; padding: 1px 6px; margin-right: 6px; }
+.cek { display: block; font-size: .72rem; color: #11602f; font-weight: 700; margin-top: 2px; }
+.info-kosong { text-align: center; color: #5b6f66; font-size: .85rem; padding: 14px; }
+
+/* Input hasil */
+.laga-info { background: #fff8e0; border-radius: 8px; padding: 10px; font-weight: 700; font-size: .9rem; }
+.tim-blok { margin-top: 14px; }
+.tim-blok h3 { font-size: 1rem; background: #0b3d2e; color: white; padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; }
+.kosong { font-size: .85rem; color: #8f1d17; background: #fde2e1; padding: 10px; border-radius: 8px; }
+
+@media(max-width: 420px) {
+  body { padding: 10px; }
+  section { padding: 11px; }
+  table { font-size: .78rem; }
+  td input { width: 45px; }
+  .laga { grid-template-columns: 76px 1fr; }
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>Admin Futsal AHA FEST 2026</h1>
+
+<form id="login">
+  <section>
+    <h2>Login Panitia</h2>
+    <label>
+      PIN Panitia
+      <input id="pin" type="password" placeholder="Masukkan PIN" required autocomplete="current-password">
+    </label>
+    <button type="submit">Masuk</button>
+  </section>
+</form>
+
+<div id="panel" hidden>
+
+  <div class="akun">ADMIN FUTSAL AHA FEST 2026</div>
+
+  <section>
+    <h2>Jadwal Pertandingan</h2>
+
+    <div class="chips" id="chipsHari"></div>
+    <div class="nama-hari" id="namaHari"></div>
+
+    <div class="chips" id="chips">
+      <button type="button" class="aktif" data-lap="Semua">Semua</button>
+      <button type="button" data-lap="SGH">SGH</button>
+      <button type="button" data-lap="WTC">WTC</button>
+    </div>
+
+    <label>
+      Cari tim atau jam
+      <input id="cari" type="search" placeholder="Contoh: prisma / 09.00" autocomplete="off">
+    </label>
+
+    <div id="jadwal" class="daftar"></div>
+    <small>Tap pertandingan untuk mengisi hasilnya.</small>
+  </section>
+
+  <form id="catat" hidden>
+    <section>
+      <h2>Input Hasil Pertandingan</h2>
+
+      <div id="infoLaga" class="laga-info"></div>
+
+      <div id="blokTim"></div>
+
+      <small>
+        Masukkan tambahan statistik pertandingan ini saja, untuk kedua tim.
+        Untuk koreksi, gunakan angka minus. Contoh: -1.
+      </small>
+
+      <button type="submit">Simpan Hasil</button>
+      <button id="unduh" type="button" class="secondary" hidden>Unduh Hasil (.txt)</button>
+    </section>
+  </form>
+
+  <section>
+    <h2>Rekap Statistik Tim</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="kiri">Tim</th>
+            <th>Gol</th>
+            <th>Kuning</th>
+            <th>Merah</th>
+          </tr>
+        </thead>
+        <tbody id="rekap"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Top Pencetak Gol</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="kiri">Nama Pemain</th>
+            <th>Gol</th>
+          </tr>
+        </thead>
+        <tbody id="skor"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <button id="muat" type="button" class="secondary">Muat Ulang Data</button>
+  <button id="keluar" type="button" class="secondary">Keluar Admin</button>
+
+</div>
+
+<div id="status" role="alert" aria-live="polite"></div>
+
+</main>
+
+<script src="/jadwal.js"></script>
+<script>
+const API_URL = "/api/admin";
+
+const $ = id => document.getElementById(id);
+
+let pin = "";
+let pemain = [];
+let tercatat = [];      // nama pertandingan yang sudah pernah disimpan
+let terpilih = null;    // index pertandingan di JADWAL
+let filterLap = "Semua";
+let hariAktif = hariIni();
+let hasilTerakhir = "";
+let namaFileTerakhir = "hasil-pertandingan.txt";
+
+function el(tag, kelas, teks) {
+  const e = document.createElement(tag);
+  if (kelas) e.className = kelas;
+  if (teks !== undefined) e.textContent = teks;
+  return e;
+}
+
+function pesan(teks, jenis = "") {
+  $("status").textContent = teks;
+  $("status").className = jenis;
+}
+
+async function kirim(isi) {
+  const res = await fetch(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...isi, pin })
+  });
+
+  if (!res.ok) {
+    throw new Error("Server tidak dapat dihubungi (" + res.status + ").");
+  }
+
+  const hasil = await res.json();
+
+  if (!hasil.ok) {
+    throw new Error(hasil.error || "Terjadi kesalahan.");
+  }
+
+  if (!Array.isArray(hasil.pemain)) {
+    throw new Error("Format data pemain tidak valid.");
+  }
+
+  pemain = hasil.pemain;
+  if (Array.isArray(hasil.tercatat)) tercatat = hasil.tercatat;
+  tampil();
+  return hasil;
+}
+
+function sel(tr, teks, kelas) {
+  const td = tr.insertCell();
+  td.textContent = teks;
+  if (kelas) td.className = kelas;
+  return td;
+}
+
+/* ---------- Jadwal ---------- */
+
+function barisJadwal(m) {
+  if (m.ket) {
+    const d = el("div", "laga ket" + (m.tutup ? " tutup" : ""));
+    d.append(el("span", "jam", jamTeks(m)));
+    const isi = el("span");
+    isi.append(el("span", "lap", m.lap), document.createTextNode(m.ket));
+    d.append(isi);
+    return d;
+  }
+
+  const idx = JADWAL.indexOf(m);
+  const b = el("button", "laga" + (idx === terpilih ? " aktif" : ""));
+  b.type = "button";
+  b.append(el("span", "jam", jamTeks(m)));
+
+  const isi = el("span");
+  isi.append(el("span", "lap", m.lap), document.createTextNode(m.a + " vs " + m.b));
+  if (tercatat.includes(idLaga(m))) isi.append(el("span", "cek", "✓ Sudah dicatat"));
+  b.append(isi);
+
+  b.addEventListener("click", () => pilihLaga(idx));
+  return b;
+}
+
+function renderChipHari() {
+  $("chipsHari").replaceChildren(...HARI.map(h => {
+    const b = el("button", h.tgl === hariAktif ? "aktif" : "", h.label);
+    b.type = "button";
+    b.addEventListener("click", () => {
+      hariAktif = h.tgl;
+      renderChipHari();
+      renderJadwal();
+    });
+    return b;
+  }));
+  $("namaHari").textContent = hariDari(hariAktif).nama;
+}
+
+function renderJadwal() {
+  const kata = $("cari").value.trim().toLowerCase();
+  const box = $("jadwal");
+  box.replaceChildren();
+
+  let adaSebelumnya = false;
+
+  [1, 2, 3].forEach(s => {
+    const baris = JADWAL
+      .filter(m => m.tgl === hariAktif && m.sesi === s)
+      .filter(m => filterLap === "Semua" || m.lap === filterLap)
+      .filter(m => !kata || (!m.ket && (idLaga(m) + " " + jamTeks(m)).toLowerCase().includes(kata)))
+      .sort((x, y) => x.mulai.localeCompare(y.mulai) || x.lap.localeCompare(y.lap));
+
+    if (!baris.length) return;
+    if (adaSebelumnya) box.append(el("div", "ishoma", "ISHOMA"));
+    adaSebelumnya = true;
+    baris.forEach(m => box.append(barisJadwal(m)));
+  });
+
+  if (!adaSebelumnya) box.append(el("div", "info-kosong", "Tidak ada pertandingan yang cocok."));
+}
+
+function pilihLaga(idx) {
+  terpilih = idx;
+  $("unduh").hidden = true;
+  renderJadwal();
+  renderInput();
+  $("catat").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/* ---------- Input hasil (dua tim) ---------- */
+
+function blokTim(nama) {
+  const wrap = el("div", "tim-blok");
+  wrap.append(el("h3", "", nama));
+
+  const anggota = pemain.filter(p => p.tim === nama);
+
+  if (!anggota.length) {
+    wrap.append(el("div", "kosong", "Tim ini belum mengirim data pemain (belum daftar)."));
+    return wrap;
+  }
+
+  const tw = el("div", "table-wrap");
+  const tabel = el("table");
+  const kepala = tabel.createTHead().insertRow();
+  [["Pemain", "kiri"], ["Gol"], ["Kuning"], ["Merah"]].forEach(([t, k]) => {
+    const th = el("th", k || "", t);
+    kepala.append(th);
+  });
+
+  const tb = tabel.createTBody();
+  tb.dataset.tim = nama;
+
+  anggota.forEach(p => {
+    const tr = tb.insertRow();
+    tr.dataset.nomor = p.nomor;
+
+    const kolomNama = sel(tr, p.nomor + ". " + p.nama, "kiri");
+    const info = document.createElement("small");
+    info.textContent = p.status + " · Total G" + p.gol + " K" + p.kuning + " M" + p.merah;
+    kolomNama.append(info);
+
+    ["gol", "kuning", "merah"].forEach(k => {
+      const input = document.createElement("input");
+      Object.assign(input, { type: "number", step: 1, value: "", placeholder: "0", name: k });
+      input.setAttribute("aria-label", k + " " + p.nama);
+      tr.insertCell().append(input);
+    });
+  });
+
+  tw.append(tabel);
+  wrap.append(tw);
+  return wrap;
+}
+
+function renderInput() {
+  const m = terpilih === null ? null : JADWAL[terpilih];
+  $("catat").hidden = !m;
+  if (!m) return;
+
+  $("infoLaga").textContent =
+    hariDari(m.tgl).nama + " · Lapangan " + m.lap + " · " + jamTeks(m) + " · " + m.a + " vs " + m.b +
+    (tercatat.includes(idLaga(m)) ? "  ✓ sudah dicatat" : "");
+
+  $("blokTim").replaceChildren(blokTim(m.a), blokTim(m.b));
+}
+
+/* ---------- Rekap ---------- */
+
+function tampil() {
+  renderChipHari();
+  renderJadwal();
+  renderInput();
+
+  const semuaTim = [...new Set(pemain.map(p => p.tim))].sort();
+
+  $("rekap").replaceChildren();
+
+  semuaTim.forEach(t => {
+    const tr = $("rekap").insertRow();
+    const anggota = pemain.filter(p => p.tim === t);
+
+    sel(tr, t, "kiri");
+
+    ["gol", "kuning", "merah"].forEach(k => {
+      sel(tr, anggota.reduce((a, p) => a + Number(p[k]), 0));
+    });
+  });
+
+  $("skor").replaceChildren();
+
+  pemain
+    .filter(p => p.gol > 0)
+    .sort((a, b) => b.gol - a.gol)
+    .forEach(p => {
+      const tr = $("skor").insertRow();
+      sel(tr, p.nama + " (" + p.tim + ")", "kiri");
+      sel(tr, p.gol);
+    });
+}
+
+async function jalankan(tombol, kerja, sukses) {
+  tombol.disabled = true;
+  pesan("Memproses...", "ok");
+
+  try {
+    await kerja();
+    pesan(sukses, "ok");
+  } catch (err) {
+    pesan("Gagal: " + err.message, "err");
+  } finally {
+    tombol.disabled = false;
+  }
+}
+
+/* ---------- Event ---------- */
+
+$("login").addEventListener("submit", e => {
+  e.preventDefault();
+
+  pin = $("pin").value.trim();
+
+  if (!pin) {
+    return pesan("Masukkan PIN terlebih dahulu.", "err");
+  }
+
+  jalankan(
+    e.submitter || e.target.querySelector("button[type=submit]"),
+    async () => {
+      await kirim({ aksi: "ambil" });
+      $("login").hidden = true;
+      $("panel").hidden = false;
+    },
+    "Berhasil masuk."
+  );
+});
+
+document.querySelectorAll("#chips button").forEach(b => {
+  b.addEventListener("click", () => {
+    filterLap = b.dataset.lap;
+    document.querySelectorAll("#chips button").forEach(x => x.classList.toggle("aktif", x === b));
+    renderJadwal();
+  });
+});
+
+$("cari").addEventListener("input", renderJadwal);
+
+$("muat").addEventListener("click", e => {
+  jalankan(
+    e.currentTarget,
+    () => kirim({ aksi: "ambil" }),
+    "Data terbaru berhasil dimuat."
+  );
+});
+
+$("keluar").addEventListener("click", () => {
+  pin = "";
+  pemain = [];
+  tercatat = [];
+  terpilih = null;
+  filterLap = "Semua";
+  hariAktif = hariIni();
+
+  $("unduh").hidden = true;
+  $("catat").hidden = true;
+  $("pin").value = "";
+  $("cari").value = "";
+  document.querySelectorAll("#chips button").forEach(x => x.classList.toggle("aktif", x.dataset.lap === "Semua"));
+  $("login").hidden = false;
+  $("panel").hidden = true;
+
+  pesan("Kamu telah keluar dari admin.", "ok");
+});
+
+function ambilHasil() {
+  return [...$("blokTim").querySelectorAll("tbody[data-tim]")]
+    .map(tb => ({
+      tim: tb.dataset.tim,
+      catatan: [...tb.rows]
+        .map(tr => {
+          const c = { nomor: tr.dataset.nomor };
+          tr.querySelectorAll("input").forEach(input => {
+            c[input.name] = Number(input.value || 0);
+          });
+          return c;
+        })
+        .filter(c => c.gol || c.kuning || c.merah)
+    }))
+    .filter(h => h.catatan.length);
+}
+
+function buatTeks(m, hasil) {
+  const baris = [
+    "HASIL PERTANDINGAN - AHA FEST 2026",
+    "Pertandingan: " + m.a + " vs " + m.b,
+    "Hari/tanggal: " + hariDari(m.tgl).nama,
+    "Lapangan: " + m.lap + " (" + jamTeks(m) + ")",
+    "Dicatat: " + new Date().toLocaleString("id-ID")
+  ];
+
+  hasil.forEach(h => {
+    const total = k => h.catatan.reduce((a, c) => a + c[k], 0);
+
+    baris.push("", "Tim: " + h.tim, "Pemain:");
+
+    h.catatan.forEach(c => {
+      const p = pemain.find(x => x.tim === h.tim && String(x.nomor) === String(c.nomor));
+      baris.push(
+        "- " + c.nomor + ". " + (p ? p.nama : "?") +
+        " | Gol: " + c.gol + " | Kuning: " + c.kuning + " | Merah: " + c.merah
+      );
+    });
+
+    baris.push(
+      "Total gol: " + total("gol"),
+      "Total kartu kuning: " + total("kuning"),
+      "Total kartu merah: " + total("merah")
+    );
+  });
+
+  const nama = "hasil-" + (m.tgl + "-" + m.lap + "-" + m.mulai + "-" + m.a + "-vs-" + m.b)
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70) + ".txt";
+
+  return { teks: baris.join("\n"), nama };
+}
+
+$("catat").addEventListener("submit", e => {
+  e.preventDefault();
+
+  const m = terpilih === null ? null : JADWAL[terpilih];
+  if (!m) return pesan("Pilih pertandingan dulu.", "err");
+
+  const hasil = ambilHasil();
+
+  if (!hasil.length) {
+    return pesan("Belum ada gol atau kartu yang diisi.", "err");
+  }
+
+  if (tercatat.includes(idLaga(m)) &&
+      !confirm("Pertandingan ini sudah pernah dicatat. Tetap tambahkan statistik lagi?")) {
+    return;
+  }
+
+  const { teks, nama } = buatTeks(m, hasil);
+
+  jalankan(
+    e.submitter || e.target.querySelector("button[type=submit]"),
+    async () => {
+      await kirim({ aksi: "catat", laga: idLaga(m), hasil });
+
+      hasilTerakhir = teks;
+      namaFileTerakhir = nama;
+      $("unduh").hidden = false;
+    },
+    "Hasil pertandingan berhasil disimpan."
+  );
+});
+
+$("unduh").addEventListener("click", () => {
+  const blob = new Blob([hasilTerakhir], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = namaFileTerakhir;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(a.href);
+});
+</script>
+
+</body>
+</html>

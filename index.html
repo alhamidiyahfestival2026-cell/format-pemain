@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Startup Futsal Ahafest 2026</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, Arial, sans-serif; background: #0b3d2e; color: #14231d; padding: 16px; }
+  main { max-width: 640px; margin: 0 auto; }
+  header { color: #fff; text-align: center; padding: 20px 0; }
+  header h1 { font-size: 1.6rem; text-transform: uppercase; letter-spacing: 1px; }
+  header p { opacity: .8; margin-top: 6px; font-size: .9rem; }
+  section { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  h2 { font-size: 1.05rem; margin-bottom: 10px; color: #0b3d2e; }
+  label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: 10px; }
+  input, select { width: 100%; min-width: 0; padding: 10px; font-size: 16px; border: 1px solid #b9c8c1; border-radius: 8px; margin-top: 4px; }
+  select { background: #fff; }
+  input:focus, select:focus { outline: 2px solid #f4b400; border-color: transparent; }
+  small { display: block; color: #5b6f66; font-size: .78rem; margin-top: 4px; font-weight: 400; }
+  .jadwal-tim { background: #fff8e0; border: 1px solid #f4b400; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: .88rem; }
+  .jadwal-tim strong { display: block; margin-bottom: 4px; }
+  .jadwal-tim div { margin-top: 3px; }
+  [hidden] { display: none !important; }
+  .row { display: grid; grid-template-columns: 24px 1fr 84px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .row input { margin-top: 0; }
+  .row.head { font-size: .75rem; font-weight: 700; color: #5b6f66; }
+  button { width: 100%; padding: 14px; font-size: 1rem; font-weight: 700; border: 0; border-radius: 10px; background: #f4b400; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  #status { display: none; padding: 12px; border-radius: 8px; margin: 12px 0; font-weight: 600; text-align: center; }
+  #status.ok { display: block; background: #d9f5e3; color: #11602f; }
+  #status.err { display: block; background: #fde2e1; color: #8f1d17; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Startup Futsal Ahafest 2026</h1>
+    <p>Form pendaftaran pemain. Satu tim cukup kirim sekali.</p>
+  </header>
+
+  <form id="form">
+    <section>
+      <label>Cari Nama Tim<input id="cariTim" type="search" placeholder="Ketik nama tim atau jam, contoh: prisma" autocomplete="off"></label>
+      <label>Nama Tim<select id="tim" required></select><small id="infoCari"></small></label>
+      <div id="jadwalTim" class="jadwal-tim" hidden></div>
+      <label>Official<input id="official" maxlength="80" required></label>
+    </section>
+    <section>
+      <h2>Pemain Pertama (wajib 5)</h2>
+      <div id="inti"></div>
+    </section>
+    <section>
+      <h2>Pemain Cadangan (maks. 9)</h2>
+      <div id="cadangan"></div>
+    </section>
+    <div id="status" role="alert"></div>
+    <button id="kirim" type="submit">Kirim Data Tim</button>
+  </form>
+</main>
+
+<script src="/jadwal.js"></script>
+<script>
+// Data dikirim ke serverless function Vercel, yang menyimpannya ke database Supabase
+const API_URL = "/api/submit";
+
+// Daftar tim & jam main diambil dari jadwal.js (rundown Sabtu 12 - Selasa 15 Desember 2026)
+const GRUP = { SD: "SD / MI", SMP: "SMP / MTs / Pesantren", SMA: "SMA / SMK / MA" };
+const SEMUA_TIM = semuaTim();
+
+// "SMPN 5 Depok B — Sab 09.00 & 13.30 · Sel 11.00"
+function labelTim(t) {
+  return t + " — " + ringkasJadwal(t);
+}
+
+function isiTim() {
+  const pilih = document.getElementById("tim");
+  const kata = document.getElementById("cariTim").value.trim().toLowerCase();
+  const dipilih = pilih.value;
+  let jumlah = 0;
+
+  pilih.replaceChildren(new Option("-- Pilih tim --", ""));
+  Object.entries(GRUP).forEach(([kode, namaGrup]) => {
+    const cocok = SEMUA_TIM.filter(t => jenjang(t) === kode && labelTim(t).toLowerCase().includes(kata));
+    if (!cocok.length) return;
+    const grup = document.createElement("optgroup");
+    grup.label = namaGrup;
+    cocok.forEach(t => grup.append(new Option(labelTim(t), t)));
+    pilih.append(grup);
+    jumlah += cocok.length;
+  });
+
+  if (dipilih) pilih.value = dipilih;
+
+  document.getElementById("infoCari").textContent = kata
+    ? (jumlah ? jumlah + " tim ditemukan" : "Tidak ada tim yang cocok")
+    : "";
+
+  tampilJadwalTim();
+}
+
+// Kotak jadwal di bawah dropdown: jam, lapangan, dan lawan
+function tampilJadwalTim() {
+  const box = document.getElementById("jadwalTim");
+  const tim = document.getElementById("tim").value;
+  box.replaceChildren();
+  if (!tim) { box.hidden = true; return; }
+
+  const judul = document.createElement("strong");
+  judul.textContent = "Jadwal main " + tim + ":";
+  box.append(judul);
+
+  jadwalTim(tim).forEach(j => {
+    const d = document.createElement("div");
+    d.textContent = hariDari(j.tgl).hari + " " + hariDari(j.tgl).tglPendek + " · " +
+      j.mulai + "–" + j.selesai + " · Lapangan " + j.lap + " · lawan " + j.lawan;
+    box.append(d);
+  });
+  box.hidden = false;
+}
+
+isiTim();
+document.getElementById("cariTim").addEventListener("input", isiTim);
+document.getElementById("cariTim").addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
+document.getElementById("tim").addEventListener("change", tampilJadwalTim);
+
+
+function buatBaris(id, jumlah, wajib) {
+  let html = '<div class="row head"><span>No</span><span>Nama Punggung</span><span>No Punggung</span></div>';
+  for (let i = 1; i <= jumlah; i++) {
+    const r = wajib ? "required" : "";
+    html += `<div class="row"><span>${i}</span>
+      <input class="nama" maxlength="40" aria-label="Nama punggung ${id} ${i}" ${r}>
+      <input class="nomor" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" aria-label="Nomor punggung ${id} ${i}" ${r}>
+    </div>`;
+  }
+  document.getElementById(id).innerHTML = html;
+}
+buatBaris("inti", 5, true);
+buatBaris("cadangan", 9, false);
+
+function ambilPemain(id, status) {
+  return [...document.querySelectorAll(`#${id} .row:not(.head)`)]
+    .map(row => ({
+      status,
+      nama: row.querySelector(".nama").value.trim(),
+      nomor: row.querySelector(".nomor").value.trim()
+    }))
+    .filter(p => p.nama || p.nomor);
+}
+
+const form = document.getElementById("form");
+const statusBox = document.getElementById("status");
+const tombol = document.getElementById("kirim");
+
+function pesan(teks, jenis) {
+  statusBox.textContent = teks;
+  statusBox.className = jenis;
+}
+
+form.addEventListener("submit", async e => {
+  e.preventDefault();
+  const data = {
+    tim: document.getElementById("tim").value.trim(),
+    official: document.getElementById("official").value.trim(),
+    pemain: [...ambilPemain("inti", "Inti"), ...ambilPemain("cadangan", "Cadangan")]
+  };
+
+  if (!data.tim || !data.official) return pesan("Nama tim dan official wajib diisi.", "err");
+  if (data.pemain.filter(p => p.status === "Inti").length < 5) return pesan("Pemain pertama harus 5 orang.", "err");
+  if (data.pemain.some(p => !p.nama || !p.nomor)) return pesan("Nama dan nomor punggung harus diisi berpasangan.", "err");
+  const nomor = data.pemain.map(p => Number(p.nomor));
+  if (new Set(nomor).size !== nomor.length) return pesan("Ada nomor punggung yang dobel.", "err");
+
+  tombol.disabled = true;
+  tombol.textContent = "Mengirim...";
+  pesan("", "");
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    });
+    let hasil;
+    try { hasil = await res.json(); } catch { throw new Error("Respons server tidak valid"); }
+    if (!hasil.ok) throw new Error(hasil.error || "Terjadi kesalahan");
+    form.reset();
+    isiTim();
+    pesan(`Data tim ${data.tim} berhasil dikirim!`, "ok");
+  } catch (err) {
+    pesan("Gagal kirim: " + err.message, "err");
+  } finally {
+    tombol.disabled = false;
+    tombol.textContent = "Kirim Data Tim";
+  }
+});
+</script>
+</body>
+</html>
