@@ -422,7 +422,8 @@ function renderRincian() {
   const tanpaPemain = l => l.nomor === null || l.nomor === undefined;
   const bunuh = semuaBaris.filter(tanpaPemain);
   const baris = semuaBaris.filter(l => !tanpaPemain(l));
-  if (!semuaBaris.length) {
+  const dariLawan = bundirDariLawan(pilih.value);
+  if (!semuaBaris.length && !dariLawan.length) {
     box.append(el("div", "info-kosong", "Belum ada pertandingan yang dicatat untuk tim ini."));
     return;
   }
@@ -471,6 +472,13 @@ function renderRincian() {
     bunuh.forEach(l => blok.append(el("div", "detail-item", (l.laga || "-") + " — " + Number(l.bundir || 0) + " gol")));
     box.append(blok);
   }
+
+  if (dariLawan.length) {
+    const blok = el("div", "pemain-rincian");
+    blok.append(el("h3", "", "🙃 Gol bunuh diri musuh (jadi gol tim ini)"));
+    dariLawan.forEach(l => blok.append(el("div", "detail-item", (l.laga || "-") + " — " + Number(l.bundir || 0) + " gol")));
+    box.append(blok);
+  }
 }
 
 /* ---------- Rekap ---------- */
@@ -493,7 +501,19 @@ function mainTeks(tim) {
 
 const bundirTim = t => log.filter(l => l.tim === t).reduce((a, l) => a + Number(l.bundir || 0), 0);
 
-function detailTim(anggota, bundir) {
+// Gol bunuh diri yang dilakukan LAWAN tim t (jadi gol untuk tim t): baris log {laga, bundir, ...}
+function bundirDariLawan(t) {
+  const peta = new Map();
+  JADWAL.forEach(m => { if (!m.ket) peta.set(idLaga(m).slice(0, 80), m); });
+  return log.filter(l => {
+    if (!Number(l.bundir || 0)) return false;
+    const m = peta.get(l.laga);
+    return m && (m.a === l.tim || m.b === l.tim) && (m.a === l.tim ? m.b : m.a) === t;
+  });
+}
+const golDariLawan = t => bundirDariLawan(t).reduce((a, l) => a + Number(l.bundir || 0), 0);
+
+function detailTim(anggota, bundir, hadiah) {
   const wrap = el("div");
   [["⚽ Pencetak gol", "gol", "gol"], ["🟨 Kartu kuning", "kuning", "kartu"], ["🟥 Kartu merah", "merah", "kartu"]]
     .forEach(([judul, kunci, satuan]) => {
@@ -502,6 +522,10 @@ function detailTim(anggota, bundir) {
       if (!isi.length) return wrap.append(el("div", "detail-kosong", "Belum ada"));
       isi.forEach(p => wrap.append(el("div", "detail-item", p.nomor + ". " + p.nama + " — " + p[kunci] + " " + satuan)));
     });
+  if (hadiah) {
+    wrap.append(el("div", "detail-judul", "🙃 Gol bunuh diri musuh"));
+    wrap.append(el("div", "detail-item", hadiah + " gol (dari gol bunuh diri lawan, sudah dihitung di kolom Gol)"));
+  }
   if (bundir) {
     wrap.append(el("div", "detail-judul", "🙃 Gol bunuh diri"));
     wrap.append(el("div", "detail-item", bundir + " gol (masuk ke gawang sendiri)"));
@@ -523,8 +547,10 @@ function renderRekap() {
 
     sel(tr, (buka ? "▾ " : "▸ ") + t, "kiri");
     sel(tr, mainTeks(t));
+    const hadiah = golDariLawan(t);
     ["gol", "kuning", "merah"].forEach(k => {
-      sel(tr, anggota.reduce((a, p) => a + Number(p[k] || 0), 0));
+      const total = anggota.reduce((a, p) => a + Number(p[k] || 0), 0);
+      sel(tr, k === "gol" ? total + hadiah : total);
     });
     sel(tr, bundirTim(t));
 
@@ -538,7 +564,7 @@ function renderRekap() {
       d.className = "detail-tim";
       const td = d.insertCell();
       td.colSpan = 6;
-      td.append(detailTim(anggota, bundirTim(t)));
+      td.append(detailTim(anggota, bundirTim(t), golDariLawan(t)));
     }
   });
 }
