@@ -19,7 +19,7 @@ input, select { width: 100%; min-width: 0; padding: 11px; font-size: 16px; borde
 table { width: 100%; border-collapse: collapse; font-size: .85rem; }
 th, td { padding: 8px 4px; border-bottom: 1px solid #e3ebe7; text-align: center; }
 td.kiri, th.kiri { text-align: left; }
-td input { width: 55px; padding: 9px 3px; margin: 0; text-align: center; }
+td input { width: 50px; padding: 9px 3px; margin: 0; text-align: center; }
 small { display: block; color: #5b6f66; font-size: .75rem; margin-top: 4px; }
 button { width: 100%; padding: 13px; font-size: 1rem; font-weight: 700; border: 0; border-radius: 10px; background: #f4b400; color: #14231d; cursor: pointer; margin-top: 10px; }
 button:disabled { opacity: .6; cursor: wait; }
@@ -57,6 +57,9 @@ tr.detail-tim td { background: #f4f8f6; text-align: left; padding: 10px 12px; }
 .detail-item { font-size: .85rem; padding: 2px 0; }
 .detail-kosong { font-size: .8rem; color: #8a9a92; }
 
+label.bundir-tim { margin: 10px 0 8px; font-size: .85rem; }
+label.bundir-tim input { width: 90px; }
+
 /* Rincian per pertandingan */
 .pemain-rincian { margin-top: 14px; }
 .pemain-rincian h3 { font-size: .95rem; background: #e7efeb; color: #0b3d2e; padding: 7px 10px; border-radius: 8px; margin-bottom: 4px; }
@@ -73,7 +76,7 @@ td.laga-teks { font-size: .78rem; }
   body { padding: 10px; }
   section { padding: 11px; }
   table { font-size: .78rem; }
-  td input { width: 45px; }
+  td input { width: 40px; }
   .laga { grid-template-columns: 76px 1fr; }
 }
 </style>
@@ -131,6 +134,7 @@ td.laga-teks { font-size: .78rem; }
       <small>
         Masukkan tambahan statistik pertandingan ini saja, untuk kedua tim.
         Untuk koreksi, gunakan angka minus. Contoh: -1.
+        Gol bunuh diri: isi jumlahnya di kolom "Gol bunuh diri" pada tim yang kebobolan sendiri (tidak perlu pilih pemain).
       </small>
 
       <button type="submit">Simpan Hasil</button>
@@ -149,6 +153,7 @@ td.laga-teks { font-size: .78rem; }
             <th>Gol</th>
             <th>Kuning</th>
             <th>Merah</th>
+            <th>Bundir</th>
           </tr>
         </thead>
         <tbody id="rekap"></tbody>
@@ -331,7 +336,14 @@ function pilihLaga(idx) {
 
 function blokTim(nama) {
   const wrap = el("div", "tim-blok");
+  wrap.dataset.tim = nama;
   wrap.append(el("h3", "", nama));
+
+  const fb = el("label", "bundir-tim", "🙃 Gol bunuh diri (oleh tim ini)");
+  const ib = document.createElement("input");
+  Object.assign(ib, { type: "number", step: 1, value: "", placeholder: "0", name: "bundirTim" });
+  fb.append(ib, el("small", "", "Gol masuk ke gawang sendiri, otomatis jadi gol untuk lawan. Tidak perlu pilih pemain."));
+  wrap.append(fb);
 
   const anggota = pemain.filter(p => p.tim === nama);
 
@@ -406,8 +418,11 @@ function renderRincian() {
     return;
   }
 
-  const baris = log.filter(l => l.tim === pilih.value);
-  if (!baris.length) {
+  const semuaBaris = log.filter(l => l.tim === pilih.value);
+  const tanpaPemain = l => l.nomor === null || l.nomor === undefined;
+  const bunuh = semuaBaris.filter(tanpaPemain);
+  const baris = semuaBaris.filter(l => !tanpaPemain(l));
+  if (!semuaBaris.length) {
     box.append(el("div", "info-kosong", "Belum ada pertandingan yang dicatat untuk tim ini."));
     return;
   }
@@ -449,6 +464,13 @@ function renderRincian() {
     blok.append(tw);
     box.append(blok);
   });
+
+  if (bunuh.length) {
+    const blok = el("div", "pemain-rincian");
+    blok.append(el("h3", "", "🙃 Gol bunuh diri (oleh tim ini)"));
+    bunuh.forEach(l => blok.append(el("div", "detail-item", (l.laga || "-") + " — " + Number(l.bundir || 0) + " gol")));
+    box.append(blok);
+  }
 }
 
 /* ---------- Rekap ---------- */
@@ -469,7 +491,9 @@ function mainTeks(tim) {
   return main + "/" + jadwal.length;
 }
 
-function detailTim(anggota) {
+const bundirTim = t => log.filter(l => l.tim === t).reduce((a, l) => a + Number(l.bundir || 0), 0);
+
+function detailTim(anggota, bundir) {
   const wrap = el("div");
   [["⚽ Pencetak gol", "gol", "gol"], ["🟨 Kartu kuning", "kuning", "kartu"], ["🟥 Kartu merah", "merah", "kartu"]]
     .forEach(([judul, kunci, satuan]) => {
@@ -478,6 +502,10 @@ function detailTim(anggota) {
       if (!isi.length) return wrap.append(el("div", "detail-kosong", "Belum ada"));
       isi.forEach(p => wrap.append(el("div", "detail-item", p.nomor + ". " + p.nama + " — " + p[kunci] + " " + satuan)));
     });
+  if (bundir) {
+    wrap.append(el("div", "detail-judul", "🙃 Gol bunuh diri"));
+    wrap.append(el("div", "detail-item", bundir + " gol (masuk ke gawang sendiri)"));
+  }
   return wrap;
 }
 
@@ -496,8 +524,9 @@ function renderRekap() {
     sel(tr, (buka ? "▾ " : "▸ ") + t, "kiri");
     sel(tr, mainTeks(t));
     ["gol", "kuning", "merah"].forEach(k => {
-      sel(tr, anggota.reduce((a, p) => a + Number(p[k]), 0));
+      sel(tr, anggota.reduce((a, p) => a + Number(p[k] || 0), 0));
     });
+    sel(tr, bundirTim(t));
 
     tr.addEventListener("click", () => {
       if (terbuka.has(t)) terbuka.delete(t); else terbuka.add(t);
@@ -508,8 +537,8 @@ function renderRekap() {
       const d = $("rekap").insertRow();
       d.className = "detail-tim";
       const td = d.insertCell();
-      td.colSpan = 5;
-      td.append(detailTim(anggota));
+      td.colSpan = 6;
+      td.append(detailTim(anggota, bundirTim(t)));
     }
   });
 }
@@ -612,10 +641,10 @@ $("keluar").addEventListener("click", () => {
 });
 
 function ambilHasil() {
-  return [...$("blokTim").querySelectorAll("tbody[data-tim]")]
-    .map(tb => ({
-      tim: tb.dataset.tim,
-      catatan: [...tb.rows]
+  return [...$("blokTim").querySelectorAll(".tim-blok")]
+    .map(blok => {
+      const tb = blok.querySelector("tbody");
+      const catatan = !tb ? [] : [...tb.rows]
         .map(tr => {
           const c = { nomor: tr.dataset.nomor };
           if (tr.dataset.id && tr.dataset.id !== "undefined") c.id = tr.dataset.id;
@@ -624,9 +653,11 @@ function ambilHasil() {
           });
           return c;
         })
-        .filter(c => c.gol || c.kuning || c.merah)
-    }))
-    .filter(h => h.catatan.length);
+        .filter(c => c.gol || c.kuning || c.merah);
+      const bundir = Number(blok.querySelector("input[name=bundirTim]").value || 0);
+      return { tim: blok.dataset.tim, catatan, bundir };
+    })
+    .filter(h => h.catatan.length || h.bundir);
 }
 
 function buatTeks(m, hasil) {
@@ -657,6 +688,7 @@ function buatTeks(m, hasil) {
       "Total kartu kuning: " + total("kuning"),
       "Total kartu merah: " + total("merah")
     );
+    if (h.bundir) baris.push("Gol bunuh diri (oleh tim ini): " + h.bundir);
   });
 
   const nama = "hasil-" + (m.tgl + "-" + m.lap + "-" + m.mulai + "-" + m.a + "-vs-" + m.b)
