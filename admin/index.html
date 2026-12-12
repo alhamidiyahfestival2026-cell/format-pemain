@@ -38,24 +38,14 @@ button.secondary { background: #e7efeb; }
 .nama-hari { font-size: .8rem; font-weight: 700; color: #5b6f66; margin: -2px 0 10px; }
 .daftar { max-height: 380px; overflow-y: auto; border: 1px solid #e3ebe7; border-radius: 10px; padding: 6px; }
 .ishoma { text-align: center; font-size: .72rem; font-weight: 700; letter-spacing: 1px; color: #7a3b52; background: #f3e3e8; border-radius: 6px; padding: 4px; margin: 4px 0 8px; }
-.laga { display: grid; grid-template-columns: 88px 1fr auto; gap: 8px; align-items: center; width: 100%; margin: 0 0 6px; padding: 10px; background: #f4f8f6; border: 2px solid transparent; border-radius: 10px; font-size: .88rem; font-weight: 500; text-align: left; color: #14231d; }
+.laga { display: grid; grid-template-columns: 88px 1fr; gap: 8px; width: 100%; margin: 0 0 6px; padding: 10px; background: #f4f8f6; border: 2px solid transparent; border-radius: 10px; font-size: .88rem; font-weight: 500; text-align: left; color: #14231d; }
 .laga.aktif { border-color: #f4b400; background: #fff8e0; }
 .laga.ket { background: #f1f1f1; color: #6b7a73; cursor: default; }
 .laga.ket.tutup { background: #fde2e1; color: #8f1d17; }
 .jam { font-weight: 700; font-size: .8rem; color: #0b3d2e; }
 .lap { display: inline-block; font-size: .68rem; font-weight: 700; background: #0b3d2e; color: white; border-radius: 4px; padding: 1px 6px; margin-right: 6px; }
-.skor-laga { font-weight: 800; font-size: .95rem; background: #0b3d2e; color: white; border-radius: 6px; padding: 3px 9px; white-space: nowrap; }
 .cek { display: block; font-size: .72rem; color: #11602f; font-weight: 700; margin-top: 2px; }
 .info-kosong { text-align: center; color: #5b6f66; font-size: .85rem; padding: 14px; }
-
-/* Klasemen */
-.cek-baris { display: flex; gap: 8px; align-items: flex-start; font-weight: 500; font-size: .82rem; }
-.cek-baris input { width: auto; margin: 3px 0 0; padding: 0; }
-.klasemen-blok { margin-top: 14px; }
-.klasemen-blok h3 { font-size: 1rem; background: #0b3d2e; color: white; padding: 8px 10px; border-radius: 8px; margin-bottom: 4px; }
-.klasemen-blok table { font-size: .8rem; }
-.klasemen-blok td.poin { font-weight: 800; color: #0b3d2e; }
-.klasemen-blok tr.juara td { background: #fff8e0; }
 
 /* Rekap tim (bisa dibuka) */
 tr.baris-tim { cursor: pointer; }
@@ -84,7 +74,7 @@ td.laga-teks { font-size: .78rem; }
   section { padding: 11px; }
   table { font-size: .78rem; }
   td input { width: 45px; }
-  .laga { grid-template-columns: 76px 1fr auto; }
+  .laga { grid-template-columns: 76px 1fr; }
 }
 </style>
 </head>
@@ -147,16 +137,6 @@ td.laga-teks { font-size: .78rem; }
       <button id="unduh" type="button" class="secondary" hidden>Unduh Hasil (.txt)</button>
     </section>
   </form>
-
-  <section>
-    <h2>Klasemen Grup</h2>
-    <label class="cek-baris">
-      <input type="checkbox" id="anggap00" checked>
-      Anggap pertandingan yang sudah lewat jamnya tapi belum dicatat sebagai seri 0-0
-    </label>
-    <div id="klasemen"></div>
-    <small>Menang 3 poin, seri 1, kalah 0. Urutan: poin, selisih gol, gol masuk. Grup dibaca otomatis dari jadwal (tim yang saling bertemu satu grup).</small>
-  </section>
 
   <section>
     <h2>Rekap Statistik Tim</h2>
@@ -278,15 +258,6 @@ function sel(tr, teks, kelas) {
 
 /* ---------- Jadwal ---------- */
 
-// Skor pertandingan dari total gol tiap tim di log (null kalau belum dicatat)
-function skorLaga(m) {
-  const id = idLaga(m).slice(0, 80);
-  const baris = log.filter(l => l.laga === id);
-  if (!baris.length) return null;
-  const gol = t => baris.filter(l => l.tim === t).reduce((a, l) => a + Number(l.gol || 0), 0);
-  return gol(m.a) + " - " + gol(m.b);
-}
-
 function barisJadwal(m) {
   if (m.ket) {
     const d = el("div", "laga ket" + (m.tutup ? " tutup" : ""));
@@ -306,9 +277,6 @@ function barisJadwal(m) {
   isi.append(el("span", "lap", m.lap), document.createTextNode(m.a + " vs " + m.b));
   if (tercatat.includes(idLaga(m))) isi.append(el("span", "cek", "✓ Sudah dicatat"));
   b.append(isi);
-
-  const skor = skorLaga(m);
-  if (skor) b.append(el("span", "skor-laga", skor));
 
   b.addEventListener("click", () => pilihLaga(idx));
   return b;
@@ -416,105 +384,6 @@ function renderInput() {
     (tercatat.includes(idLaga(m)) ? "  ✓ sudah dicatat" : "");
 
   $("blokTim").replaceChildren(blokTim(m.a), blokTim(m.b));
-}
-
-/* ---------- Klasemen grup ---------- */
-
-function sudahLewat(m) {
-  return new Date(m.tgl + "T" + m.selesai.replace(".", ":") + ":00").getTime() <= Date.now();
-}
-
-// Hasil satu pertandingan dari log; null kalau belum ada hasilnya
-function hasilLaga(m) {
-  const id = idLaga(m).slice(0, 80);
-  const baris = log.filter(l => l.laga === id);
-  if (baris.length) {
-    const gol = t => baris.filter(l => l.tim === t).reduce((a, l) => a + Number(l.gol || 0), 0);
-    return { a: gol(m.a), b: gol(m.b), dianggap: false };
-  }
-  if ($("anggap00").checked && sudahLewat(m)) return { a: 0, b: 0, dianggap: true };
-  return null;
-}
-
-// Grup = kumpulan tim yang saling bertemu di jadwal (SD tidak dihitung, karena sistem gugur)
-function daftarGrup() {
-  const induk = {};
-  const cari = x => { while (induk[x] !== x) { induk[x] = induk[induk[x]]; x = induk[x]; } return x; };
-  const laga = JADWAL.filter(m => !m.ket);
-
-  laga.forEach(m => {
-    [m.a, m.b].forEach(t => { if (!(t in induk)) induk[t] = t; });
-    induk[cari(m.a)] = cari(m.b);
-  });
-
-  const per = {};
-  Object.keys(induk).forEach(t => (per[cari(t)] = per[cari(t)] || []).push(t));
-
-  const urutan = t => laga.findIndex(m => m.a === t || m.b === t);
-  const hasil = Object.values(per)
-    .filter(tims => tims.length > 2 && jenjang(tims[0]) !== "SD")
-    .map(tims => ({ jenjang: jenjang(tims[0]), tims, awal: Math.min(...tims.map(urutan)) }))
-    .sort((x, y) => x.awal - y.awal);
-
-  const nomor = {};
-  hasil.forEach(g => { nomor[g.jenjang] = (nomor[g.jenjang] || 0) + 1; g.nama = g.jenjang + " · Grup " + nomor[g.jenjang]; });
-  return hasil.sort((x, y) => ["SMP", "SMA"].indexOf(x.jenjang) - ["SMP", "SMA"].indexOf(y.jenjang) || x.awal - y.awal);
-}
-
-function renderKlasemen() {
-  const box = $("klasemen");
-  box.replaceChildren();
-
-  daftarGrup().forEach(g => {
-    const st = {};
-    g.tims.forEach(t => { st[t] = { tim: t, main: 0, m: 0, s: 0, k: 0, gm: 0, gk: 0, poin: 0 }; });
-    let dianggap = 0;
-
-    JADWAL.filter(m => !m.ket && st[m.a] && st[m.b]).forEach(m => {
-      const h = hasilLaga(m);
-      if (!h) return;
-      if (h.dianggap) dianggap++;
-
-      [[m.a, h.a, h.b], [m.b, h.b, h.a]].forEach(([t, untuk, lawan]) => {
-        const x = st[t];
-        x.main++; x.gm += untuk; x.gk += lawan;
-        if (untuk > lawan) { x.m++; x.poin += 3; }
-        else if (untuk === lawan) { x.s++; x.poin += 1; }
-        else x.k++;
-      });
-    });
-
-    const urut = Object.values(st).sort((x, y) =>
-      y.poin - x.poin || (y.gm - y.gk) - (x.gm - x.gk) || y.gm - x.gm ||
-      x.tim.localeCompare(y.tim, "id", { numeric: true, sensitivity: "base" }));
-
-    const blok = el("div", "klasemen-blok");
-    blok.append(el("h3", "", g.nama));
-
-    const tw = el("div", "table-wrap");
-    const tabel = el("table");
-    const kepala = tabel.createTHead().insertRow();
-    [["Tim", "kiri"], ["Main"], ["M"], ["S"], ["K"], ["Gol"], ["SG"], ["Poin"]]
-      .forEach(([t, k]) => kepala.append(el("th", k || "", t)));
-
-    const tb = tabel.createTBody();
-    urut.forEach((x, i) => {
-      const tr = tb.insertRow();
-      if (i === 0 && x.main > 0) tr.className = "juara";
-      sel(tr, (i + 1) + ". " + x.tim, "kiri");
-      sel(tr, x.main); sel(tr, x.m); sel(tr, x.s); sel(tr, x.k);
-      sel(tr, x.gm + "-" + x.gk);
-      sel(tr, (x.gm - x.gk > 0 ? "+" : "") + (x.gm - x.gk));
-      sel(tr, x.poin, "poin");
-    });
-
-    tw.append(tabel);
-    blok.append(tw);
-    if (dianggap) blok.append(el("small", "", dianggap + " pertandingan dianggap seri 0-0 (sudah lewat jamnya tapi belum dicatat)."));
-    box.append(blok);
-  });
-
-  if (!box.children.length) box.append(el("div", "info-kosong", "Belum ada grup."));
 }
 
 /* ---------- Rincian per pertandingan ---------- */
@@ -651,7 +520,6 @@ function tampil() {
   renderInput();
   renderRincian();
 
-  renderKlasemen();
   renderRekap();
 
   $("skor").replaceChildren();
@@ -712,7 +580,6 @@ document.querySelectorAll("#chips button").forEach(b => {
 
 $("cari").addEventListener("input", renderJadwal);
 $("rincianTim").addEventListener("change", renderRincian);
-$("anggap00").addEventListener("change", renderKlasemen);
 
 $("muat").addEventListener("click", e => {
   jalankan(
