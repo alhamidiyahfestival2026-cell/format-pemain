@@ -15,7 +15,7 @@ const ambil = () =>
 // dan tanda "sudah dicatat" di halaman admin.
 async function ambilLog() {
   try {
-    return await sb("/log_pertandingan?select=waktu,laga,tim,nomor,nama,gol,kuning,merah&order=waktu.asc,id.asc&limit=5000");
+    return await sb("/log_pertandingan?select=waktu,laga,tim,nomor,nama,gol,kuning,merah,bundir&order=waktu.asc,id.asc&limit=5000");
   } catch {
     return [];
   }
@@ -59,7 +59,10 @@ module.exports = async (req, res) => {
         const tim = String((h && h.tim) || "").trim();
         const catatan = Array.isArray(h && h.catatan) ? h.catatan : [];
         if (!tim) return res.status(200).json({ ok: false, error: "Data hasil tidak lengkap." });
-        if (!catatan.length) continue; // tim tanpa gol/kartu dilewati
+        // gol bunuh diri dicatat per tim (tanpa pemain), dihitung sebagai gol untuk lawan
+        const bundir = Number(h && h.bundir) || 0;
+        if (!Number.isInteger(bundir)) return res.status(200).json({ ok: false, error: "Angka harus bilangan bulat." });
+        if (!catatan.length && !bundir) continue; // tim tanpa gol/kartu dilewati
 
         // id pemain dipakai untuk membedakan pemain yang nomornya sama dalam satu tim
         const bersih = catatan.map(c => ({
@@ -73,6 +76,7 @@ module.exports = async (req, res) => {
                              (c.id !== undefined && !Number.isInteger(c.id)))) {
           return res.status(200).json({ ok: false, error: "Angka harus bilangan bulat." });
         }
+        if (bundir) bersih.push({ bundir });
         data.push({ tim, catatan: bersih });
       }
 
