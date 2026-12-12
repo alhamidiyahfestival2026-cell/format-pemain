@@ -47,6 +47,12 @@ button.secondary { background: #e7efeb; }
 .cek { display: block; font-size: .72rem; color: #11602f; font-weight: 700; margin-top: 2px; }
 .info-kosong { text-align: center; color: #5b6f66; font-size: .85rem; padding: 14px; }
 
+/* Rincian per pertandingan */
+.pemain-rincian { margin-top: 14px; }
+.pemain-rincian h3 { font-size: .95rem; background: #e7efeb; color: #0b3d2e; padding: 7px 10px; border-radius: 8px; margin-bottom: 4px; }
+tr.total td { font-weight: 700; background: #f4f8f6; }
+td.laga-teks { font-size: .78rem; }
+
 /* Input hasil */
 .laga-info { background: #fff8e0; border-radius: 8px; padding: 10px; font-weight: 700; font-size: .9rem; }
 .tim-blok { margin-top: 14px; }
@@ -140,6 +146,16 @@ button.secondary { background: #e7efeb; }
   </section>
 
   <section>
+    <h2>Rincian Per Pertandingan</h2>
+    <label>
+      Pilih tim
+      <select id="rincianTim"></select>
+    </label>
+    <div id="rincian"></div>
+    <small>Pemain yang main lebih dari sekali ditampilkan per pertandingan, lengkap dengan totalnya.</small>
+  </section>
+
+  <section>
     <h2>Top Pencetak Gol</h2>
     <div class="table-wrap">
       <table>
@@ -177,6 +193,8 @@ let filterLap = "Semua";
 let hariAktif = hariIni();
 let hasilTerakhir = "";
 let namaFileTerakhir = "hasil-pertandingan.txt";
+let log = [];           // rincian per pertandingan dari tabel log_pertandingan
+let adaLog = false;
 
 function el(tag, kelas, teks) {
   const e = document.createElement(tag);
@@ -213,6 +231,7 @@ async function kirim(isi) {
 
   pemain = hasil.pemain;
   if (Array.isArray(hasil.tercatat)) tercatat = hasil.tercatat;
+  if (Array.isArray(hasil.log)) { log = hasil.log; adaLog = true; }
   tampil();
   return hasil;
 }
@@ -322,6 +341,7 @@ function blokTim(nama) {
   anggota.forEach(p => {
     const tr = tb.insertRow();
     tr.dataset.nomor = p.nomor;
+    tr.dataset.id = p.id;
 
     const kolomNama = sel(tr, p.nomor + ". " + p.nama, "kiri");
     const info = document.createElement("small");
@@ -353,12 +373,78 @@ function renderInput() {
   $("blokTim").replaceChildren(blokTim(m.a), blokTim(m.b));
 }
 
+/* ---------- Rincian per pertandingan ---------- */
+
+function renderRincian() {
+  const pilih = $("rincianTim");
+  const dipilih = pilih.value;
+  const daftarTim = [...new Set(pemain.map(p => p.tim))]
+    .sort((a, b) => a.localeCompare(b, "id", { numeric: true, sensitivity: "base" }));
+
+  pilih.replaceChildren(new Option("-- Pilih tim --", ""), ...daftarTim.map(t => new Option(t, t)));
+  pilih.value = daftarTim.includes(dipilih) ? dipilih : "";
+
+  const box = $("rincian");
+  box.replaceChildren();
+  if (!pilih.value) return;
+
+  if (!adaLog) {
+    box.append(el("div", "kosong", "Data rincian belum dikirim server. Pastikan api/admin.js sudah versi terbaru."));
+    return;
+  }
+
+  const baris = log.filter(l => l.tim === pilih.value);
+  if (!baris.length) {
+    box.append(el("div", "info-kosong", "Belum ada pertandingan yang dicatat untuk tim ini."));
+    return;
+  }
+
+  // Kelompokkan per pemain, urut sesuai waktu dicatat
+  const grup = new Map();
+  baris.forEach(l => {
+    const k = l.nomor + "|" + l.nama;
+    if (!grup.has(k)) grup.set(k, []);
+    grup.get(k).push(l);
+  });
+
+  [...grup.values()].sort((a, b) => a[0].nomor - b[0].nomor).forEach(rows => {
+    const blok = el("div", "pemain-rincian");
+    blok.append(el("h3", "", rows[0].nomor + ". " + rows[0].nama));
+
+    const tw = el("div", "table-wrap");
+    const tabel = el("table");
+    const kepala = tabel.createTHead().insertRow();
+    [["Pertandingan", "kiri"], ["Gol"], ["Kuning"], ["Merah"]].forEach(([t, k]) => kepala.append(el("th", k || "", t)));
+
+    const tb = tabel.createTBody();
+    rows.forEach(l => {
+      const tr = tb.insertRow();
+      sel(tr, l.laga || "-", "kiri laga-teks");
+      sel(tr, l.gol);
+      sel(tr, l.kuning);
+      sel(tr, l.merah);
+    });
+
+    if (rows.length > 1) {
+      const tr = tb.insertRow();
+      tr.className = "total";
+      sel(tr, "Total (" + rows.length + " laga)", "kiri");
+      ["gol", "kuning", "merah"].forEach(k => sel(tr, rows.reduce((a, l) => a + Number(l[k] || 0), 0)));
+    }
+
+    tw.append(tabel);
+    blok.append(tw);
+    box.append(blok);
+  });
+}
+
 /* ---------- Rekap ---------- */
 
 function tampil() {
   renderChipHari();
   renderJadwal();
   renderInput();
+  renderRincian();
 
   const semuaTim = [...new Set(pemain.map(p => p.tim))].sort();
 
@@ -432,6 +518,7 @@ document.querySelectorAll("#chips button").forEach(b => {
 });
 
 $("cari").addEventListener("input", renderJadwal);
+$("rincianTim").addEventListener("change", renderRincian);
 
 $("muat").addEventListener("click", e => {
   jalankan(
@@ -445,6 +532,8 @@ $("keluar").addEventListener("click", () => {
   pin = "";
   pemain = [];
   tercatat = [];
+  log = [];
+  adaLog = false;
   terpilih = null;
   filterLap = "Semua";
   hariAktif = hariIni();
@@ -467,6 +556,7 @@ function ambilHasil() {
       catatan: [...tb.rows]
         .map(tr => {
           const c = { nomor: tr.dataset.nomor };
+          if (tr.dataset.id && tr.dataset.id !== "undefined") c.id = tr.dataset.id;
           tr.querySelectorAll("input").forEach(input => {
             c[input.name] = Number(input.value || 0);
           });
@@ -492,7 +582,8 @@ function buatTeks(m, hasil) {
     baris.push("", "Tim: " + h.tim, "Pemain:");
 
     h.catatan.forEach(c => {
-      const p = pemain.find(x => x.tim === h.tim && String(x.nomor) === String(c.nomor));
+      const p = pemain.find(x => x.tim === h.tim &&
+        (c.id !== undefined ? String(x.id) === String(c.id) : String(x.nomor) === String(c.nomor)));
       baris.push(
         "- " + c.nomor + ". " + (p ? p.nama : "?") +
         " | Gol: " + c.gol + " | Kuning: " + c.kuning + " | Merah: " + c.merah
