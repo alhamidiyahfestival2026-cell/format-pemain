@@ -9,16 +9,25 @@ function samaPersis(a, b) {
 }
 
 const ambil = () =>
-  sb("/pemain?select=tim,nomor,nama,status,gol,kuning,merah&order=tim.asc,nomor.asc");
+  sb("/pemain?select=id,tim,nomor,nama,status,gol,kuning,merah&order=tim.asc,nomor.asc,id.asc");
 
-// Nama pertandingan yang sudah pernah dicatat (untuk tanda "sudah dicatat" di halaman admin)
-async function ambilLaga() {
+// Log per pertandingan (satu baris = satu pemain di satu laga). Dipakai untuk rincian per laga
+// dan tanda "sudah dicatat" di halaman admin.
+async function ambilLog() {
   try {
-    const r = await sb("/log_pertandingan?select=laga&limit=5000");
-    return [...new Set(r.map(x => x.laga).filter(Boolean))];
+    return await sb("/log_pertandingan?select=waktu,laga,tim,nomor,nama,gol,kuning,merah&order=waktu.asc,id.asc&limit=5000");
   } catch {
     return [];
   }
+}
+
+async function semuaData() {
+  const log = await ambilLog();
+  return {
+    pemain: await ambil(),
+    tercatat: [...new Set(log.map(x => x.laga).filter(Boolean))],
+    log
+  };
 }
 
 module.exports = async (req, res) => {
@@ -37,7 +46,7 @@ module.exports = async (req, res) => {
 
   try {
     if (b.aksi === "ambil") {
-      return res.status(200).json({ ok: true, pemain: await ambil(), tercatat: await ambilLaga() });
+      return res.status(200).json({ ok: true, ...(await semuaData()) });
     }
 
     if (b.aksi === "catat") {
@@ -52,13 +61,16 @@ module.exports = async (req, res) => {
         if (!tim) return res.status(200).json({ ok: false, error: "Data hasil tidak lengkap." });
         if (!catatan.length) continue; // tim tanpa gol/kartu dilewati
 
+        // id pemain dipakai untuk membedakan pemain yang nomornya sama dalam satu tim
         const bersih = catatan.map(c => ({
+          id: c.id === undefined || c.id === null || c.id === "" ? undefined : Number(c.id),
           nomor: Number(c.nomor),
           gol: Number(c.gol) || 0,
           kuning: Number(c.kuning) || 0,
           merah: Number(c.merah) || 0
         }));
-        if (bersih.some(c => ![c.nomor, c.gol, c.kuning, c.merah].every(Number.isInteger))) {
+        if (bersih.some(c => ![c.nomor, c.gol, c.kuning, c.merah].every(Number.isInteger) ||
+                             (c.id !== undefined && !Number.isInteger(c.id)))) {
           return res.status(200).json({ ok: false, error: "Angka harus bilangan bulat." });
         }
         data.push({ tim, catatan: bersih });
@@ -71,7 +83,7 @@ module.exports = async (req, res) => {
 
       // Satu transaksi: kalau salah satu tim gagal, dua-duanya batal
       await sb("/rpc/catat_pertandingan", { method: "POST", body: { p_laga: laga, p_data: data } });
-      return res.status(200).json({ ok: true, pemain: await ambil(), tercatat: await ambilLaga() });
+      return res.status(200).json({ ok: true, ...(await semuaData()) });
     }
 
     return res.status(200).json({ ok: false, error: "Aksi tidak dikenal." });
