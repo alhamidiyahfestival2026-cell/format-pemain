@@ -169,7 +169,7 @@ form.addEventListener("submit", async e => {
   if (!data.tim || !data.official) return pesan("Nama tim dan official wajib diisi.", "err");
   if (data.pemain.filter(p => p.status === "Inti").length < 5) return pesan("Pemain pertama harus 5 orang.", "err");
   if (data.pemain.some(p => !p.nama || !p.nomor)) return pesan("Nama dan nomor punggung harus diisi berpasangan.", "err");
- 
+
   tombol.disabled = true;
   tombol.textContent = "Mengirim...";
   pesan("", "");
