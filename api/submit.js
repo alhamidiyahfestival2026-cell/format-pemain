@@ -30,9 +30,6 @@ module.exports = async (req, res) => {
     return res.status(200).json({ ok: false, error: "Pemain pertama harus 5 orang." });
   }
   if (rows.length > 14) return res.status(200).json({ ok: false, error: "Maksimal 14 pemain." });
-  if (new Set(rows.map(r => r.nomor)).size !== rows.length) {
-    return res.status(200).json({ ok: false, error: "Ada nomor punggung yang dobel." });
-  }
 
   try {
     const ada = await sb("/pemain?select=id&limit=1&tim=eq." + encodeURIComponent(tim));
