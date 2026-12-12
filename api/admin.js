@@ -62,7 +62,8 @@ module.exports = async (req, res) => {
         // gol bunuh diri dicatat per tim (tanpa pemain), dihitung sebagai gol untuk lawan
         const bundir = Number(h && h.bundir) || 0;
         if (!Number.isInteger(bundir)) return res.status(200).json({ ok: false, error: "Angka harus bilangan bulat." });
-        if (!catatan.length && !bundir) continue; // tim tanpa gol/kartu dilewati
+        const kosong = !!(h && h.kosong === true); // pertandingan tanpa gol dan kartu sama sekali
+        if (!catatan.length && !bundir && !kosong) continue; // tim tanpa gol/kartu dilewati
 
         // id pemain dipakai untuk membedakan pemain yang nomornya sama dalam satu tim
         const bersih = catatan.map(c => ({
@@ -77,6 +78,7 @@ module.exports = async (req, res) => {
           return res.status(200).json({ ok: false, error: "Angka harus bilangan bulat." });
         }
         if (bundir) bersih.push({ bundir });
+        if (kosong && !bersih.length) bersih.push({ kosong: true });
         data.push({ tim, catatan: bersih });
       }
 
