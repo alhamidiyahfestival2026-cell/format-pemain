@@ -47,6 +47,16 @@ button.secondary { background: #e7efeb; }
 .cek { display: block; font-size: .72rem; color: #11602f; font-weight: 700; margin-top: 2px; }
 .info-kosong { text-align: center; color: #5b6f66; font-size: .85rem; padding: 14px; }
 
+/* Rekap tim (bisa dibuka) */
+tr.baris-tim { cursor: pointer; }
+tr.baris-tim:hover { background: #f4f8f6; }
+tr.baris-tim td.kiri { font-weight: 700; }
+tr.detail-tim td { background: #f4f8f6; text-align: left; padding: 10px 12px; }
+.detail-judul { font-weight: 700; font-size: .82rem; color: #0b3d2e; margin: 8px 0 3px; }
+.detail-judul:first-child { margin-top: 0; }
+.detail-item { font-size: .85rem; padding: 2px 0; }
+.detail-kosong { font-size: .8rem; color: #8a9a92; }
+
 /* Rincian per pertandingan */
 .pemain-rincian { margin-top: 14px; }
 .pemain-rincian h3 { font-size: .95rem; background: #e7efeb; color: #0b3d2e; padding: 7px 10px; border-radius: 8px; margin-bottom: 4px; }
@@ -135,6 +145,7 @@ td.laga-teks { font-size: .78rem; }
         <thead>
           <tr>
             <th class="kiri">Tim</th>
+            <th>Main</th>
             <th>Gol</th>
             <th>Kuning</th>
             <th>Merah</th>
@@ -143,6 +154,7 @@ td.laga-teks { font-size: .78rem; }
         <tbody id="rekap"></tbody>
       </table>
     </div>
+    <small>Tap nama tim untuk melihat pencetak gol dan pemain yang kena kartu. "Main" = pertandingan yang sudah lewat jamnya atau sudah dicatat, dari total jadwal tim.</small>
   </section>
 
   <section>
@@ -195,6 +207,7 @@ let hasilTerakhir = "";
 let namaFileTerakhir = "hasil-pertandingan.txt";
 let log = [];           // rincian per pertandingan dari tabel log_pertandingan
 let adaLog = false;
+const terbuka = new Set();   // tim yang rinciannya sedang dibuka di rekap
 
 function el(tag, kelas, teks) {
   const e = document.createElement(tag);
@@ -440,26 +453,74 @@ function renderRincian() {
 
 /* ---------- Rekap ---------- */
 
+// Jumlah pertandingan yang sudah dimainkan tim: "sudah/total"
+function mainTeks(tim) {
+  const jadwal = jadwalTim(tim);
+  const dicatat = new Set(log.filter(l => l.tim === tim).map(l => l.laga));
+  const sekarang = Date.now();
+  let main = 0;
+
+  jadwal.forEach(j => {
+    const m = JADWAL.find(x => !x.ket && x.tgl === j.tgl && x.lap === j.lap && x.mulai === j.mulai);
+    const lewat = new Date(j.tgl + "T" + j.selesai.replace(".", ":") + ":00").getTime() <= sekarang;
+    if (lewat || (m && dicatat.has(idLaga(m)))) main++;
+  });
+
+  return main + "/" + jadwal.length;
+}
+
+function detailTim(anggota) {
+  const wrap = el("div");
+  [["⚽ Pencetak gol", "gol", "gol"], ["🟨 Kartu kuning", "kuning", "kartu"], ["🟥 Kartu merah", "merah", "kartu"]]
+    .forEach(([judul, kunci, satuan]) => {
+      wrap.append(el("div", "detail-judul", judul));
+      const isi = anggota.filter(p => Number(p[kunci]) > 0).sort((a, b) => b[kunci] - a[kunci]);
+      if (!isi.length) return wrap.append(el("div", "detail-kosong", "Belum ada"));
+      isi.forEach(p => wrap.append(el("div", "detail-item", p.nomor + ". " + p.nama + " — " + p[kunci] + " " + satuan)));
+    });
+  return wrap;
+}
+
+function renderRekap() {
+  const semuaTim = [...new Set(pemain.map(p => p.tim))]
+    .sort((a, b) => a.localeCompare(b, "id", { numeric: true, sensitivity: "base" }));
+
+  $("rekap").replaceChildren();
+
+  semuaTim.forEach(t => {
+    const anggota = pemain.filter(p => p.tim === t);
+    const buka = terbuka.has(t);
+    const tr = $("rekap").insertRow();
+    tr.className = "baris-tim";
+
+    sel(tr, (buka ? "▾ " : "▸ ") + t, "kiri");
+    sel(tr, mainTeks(t));
+    ["gol", "kuning", "merah"].forEach(k => {
+      sel(tr, anggota.reduce((a, p) => a + Number(p[k]), 0));
+    });
+
+    tr.addEventListener("click", () => {
+      if (terbuka.has(t)) terbuka.delete(t); else terbuka.add(t);
+      renderRekap();
+    });
+
+    if (buka) {
+      const d = $("rekap").insertRow();
+      d.className = "detail-tim";
+      const td = d.insertCell();
+      td.colSpan = 5;
+      td.append(detailTim(anggota));
+    }
+  });
+}
+
 function tampil() {
   renderChipHari();
   renderJadwal();
   renderInput();
   renderRincian();
 
-  const semuaTim = [...new Set(pemain.map(p => p.tim))].sort();
-
-  $("rekap").replaceChildren();
-
-  semuaTim.forEach(t => {
-    const tr = $("rekap").insertRow();
-    const anggota = pemain.filter(p => p.tim === t);
-
-    sel(tr, t, "kiri");
-
-    ["gol", "kuning", "merah"].forEach(k => {
-      sel(tr, anggota.reduce((a, p) => a + Number(p[k]), 0));
-    });
-  });
+  renderRekap();
 
   $("skor").replaceChildren();
 
@@ -534,6 +595,7 @@ $("keluar").addEventListener("click", () => {
   tercatat = [];
   log = [];
   adaLog = false;
+  terbuka.clear();
   terpilih = null;
   filterLap = "Semua";
   hariAktif = hariIni();
