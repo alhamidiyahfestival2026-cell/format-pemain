@@ -57,6 +57,8 @@ tr.detail-tim td { background: #f4f8f6; text-align: left; padding: 10px 12px; }
 .detail-item { font-size: .85rem; padding: 2px 0; }
 .detail-kosong { font-size: .8rem; color: #8a9a92; }
 
+.cek-baris { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; font-size: .88rem; background: #fff8e0; border: 1px solid #f4b400; border-radius: 8px; padding: 10px 12px; margin: 12px 0; }
+.cek-baris input { width: auto; margin: 3px 0 0; padding: 0; }
 label.bundir-tim { margin: 10px 0 8px; font-size: .85rem; }
 label.bundir-tim input { width: 90px; }
 
@@ -130,6 +132,11 @@ td.laga-teks { font-size: .78rem; }
       <div id="infoLaga" class="laga-info"></div>
 
       <div id="blokTim"></div>
+
+      <label class="cek-baris">
+        <input type="checkbox" id="tanpaKejadian">
+        Pertandingan ini tanpa gol dan tanpa kartu sama sekali (0-0). Centang ini kalau tidak ada yang bisa diisi di atas, supaya tetap tercatat sudah dimainkan.
+      </label>
 
       <small>
         Masukkan tambahan statistik pertandingan ini saja, untuk kedua tim.
@@ -396,6 +403,7 @@ function renderInput() {
     (tercatat.includes(idLaga(m)) ? "  ✓ sudah dicatat" : "");
 
   $("blokTim").replaceChildren(blokTim(m.a), blokTim(m.b));
+  $("tanpaKejadian").checked = false;
 }
 
 /* ---------- Rincian per pertandingan ---------- */
@@ -420,7 +428,8 @@ function renderRincian() {
 
   const semuaBaris = log.filter(l => l.tim === pilih.value);
   const tanpaPemain = l => l.nomor === null || l.nomor === undefined;
-  const bunuh = semuaBaris.filter(tanpaPemain);
+  const kosongLaga = semuaBaris.filter(l => tanpaPemain(l) && l.nama === "Tanpa gol/kartu");
+  const bunuh = semuaBaris.filter(l => tanpaPemain(l) && l.nama !== "Tanpa gol/kartu");
   const baris = semuaBaris.filter(l => !tanpaPemain(l));
   const dariLawan = bundirDariLawan(pilih.value);
   if (!semuaBaris.length && !dariLawan.length) {
@@ -470,6 +479,13 @@ function renderRincian() {
     const blok = el("div", "pemain-rincian");
     blok.append(el("h3", "", "🙃 Gol bunuh diri (oleh tim ini)"));
     bunuh.forEach(l => blok.append(el("div", "detail-item", (l.laga || "-") + " — " + Number(l.bundir || 0) + " gol")));
+    box.append(blok);
+  }
+
+  if (kosongLaga.length) {
+    const blok = el("div", "pemain-rincian");
+    blok.append(el("h3", "", "⚪ Pertandingan tanpa gol dan kartu"));
+    kosongLaga.forEach(l => blok.append(el("div", "detail-item", l.laga || "-")));
     box.append(blok);
   }
 
@@ -715,6 +731,7 @@ function buatTeks(m, hasil) {
       "Total kartu merah: " + total("merah")
     );
     if (h.bundir) baris.push("Gol bunuh diri (oleh tim ini): " + h.bundir);
+    if (h.kosong) baris.push("Tidak ada gol maupun kartu di pertandingan ini.");
   });
 
   const nama = "hasil-" + (m.tgl + "-" + m.lap + "-" + m.mulai + "-" + m.a + "-vs-" + m.b)
@@ -729,10 +746,17 @@ $("catat").addEventListener("submit", e => {
   const m = terpilih === null ? null : JADWAL[terpilih];
   if (!m) return pesan("Pilih pertandingan dulu.", "err");
 
-  const hasil = ambilHasil();
+  let hasil = ambilHasil();
+
+  if ($("tanpaKejadian").checked) {
+    if (hasil.length) {
+      return pesan("Hapus centang \"tanpa gol dan tanpa kartu\" kalau ada gol atau kartu yang diisi.", "err");
+    }
+    hasil = [m.a, m.b].map(t => ({ tim: t, catatan: [], bundir: 0, kosong: true }));
+  }
 
   if (!hasil.length) {
-    return pesan("Belum ada gol atau kartu yang diisi.", "err");
+    return pesan("Belum ada gol atau kartu yang diisi. Kalau memang 0-0 tanpa kartu, centang pilihan di bawah.", "err");
   }
 
   if (tercatat.includes(idLaga(m)) &&
