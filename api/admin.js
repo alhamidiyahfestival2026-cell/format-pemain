@@ -9,7 +9,7 @@ function samaPersis(a, b) {
 }
 
 const ambil = () =>
-  sb("/pemain?select=id,tim,nomor,nama,status,gol,kuning,merah&order=tim.asc,nomor.asc,id.asc");
+  sb("/pemain?select=*&order=tim.asc,nomor.asc,id.asc");
 
 // Log per pertandingan (satu baris = satu pemain di satu laga). Dipakai untuk rincian per laga
 // dan tanda "sudah dicatat" di halaman admin.
