@@ -24,8 +24,11 @@
   .jadwal-tim strong { display: block; margin-bottom: 4px; }
   .jadwal-tim div { margin-top: 3px; }
   [hidden] { display: none !important; }
-  .row { display: grid; grid-template-columns: 24px 1fr 84px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .row { display: grid; grid-template-columns: 24px 1fr 72px 44px; gap: 8px; align-items: center; margin-bottom: 8px; }
   .row input { margin-top: 0; }
+  .row .kiper { width: 22px; height: 22px; padding: 0; justify-self: center; accent-color: #0b3d2e; }
+  .row.head span:last-child { text-align: center; }
+  .petunjuk { margin: -4px 0 10px; }
   .row.head { font-size: .75rem; font-weight: 700; color: #5b6f66; }
   button { width: 100%; padding: 14px; font-size: 1rem; font-weight: 700; border: 0; border-radius: 10px; background: #f4b400; cursor: pointer; }
   button:disabled { opacity: .6; cursor: wait; }
@@ -50,10 +53,12 @@
     </section>
     <section>
       <h2>Pemain Pertama (wajib 5)</h2>
+      <small class="petunjuk">Tandai 1 pemain sebagai kiper (Goal Keeper) di kolom 🧤 GK.</small>
       <div id="inti"></div>
     </section>
     <section>
       <h2>Pemain Cadangan (maks. 9)</h2>
+      <small class="petunjuk">Punya kiper cadangan? Centang kolom 🧤 GK (opsional).</small>
       <div id="cadangan"></div>
     </section>
     <div id="status" role="alert"></div>
@@ -128,12 +133,13 @@ document.getElementById("tim").addEventListener("change", tampilJadwalTim);
 
 
 function buatBaris(id, jumlah, wajib) {
-  let html = '<div class="row head"><span>No</span><span>Nama Punggung</span><span>No Punggung</span></div>';
+  let html = '<div class="row head"><span>No</span><span>Nama Punggung</span><span>No Punggung</span><span>🧤 GK</span></div>';
   for (let i = 1; i <= jumlah; i++) {
     const r = wajib ? "required" : "";
     html += `<div class="row"><span>${i}</span>
       <input class="nama" maxlength="40" aria-label="Nama punggung ${id} ${i}" ${r}>
       <input class="nomor" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" aria-label="Nomor punggung ${id} ${i}" ${r}>
+      <input class="kiper" type="${wajib ? "radio" : "checkbox"}" name="kiper-${id}" aria-label="Kiper ${id} ${i}">
     </div>`;
   }
   document.getElementById(id).innerHTML = html;
@@ -146,9 +152,10 @@ function ambilPemain(id, status) {
     .map(row => ({
       status,
       nama: row.querySelector(".nama").value.trim(),
-      nomor: row.querySelector(".nomor").value.trim()
+      nomor: row.querySelector(".nomor").value.trim(),
+      kiper: row.querySelector(".kiper").checked
     }))
-    .filter(p => p.nama || p.nomor);
+    .filter(p => p.nama || p.nomor || p.kiper);
 }
 
 const form = document.getElementById("form");
@@ -171,6 +178,8 @@ form.addEventListener("submit", async e => {
   if (!data.tim || !data.official) return pesan("Nama tim dan official wajib diisi.", "err");
   if (data.pemain.filter(p => p.status === "Inti").length < 5) return pesan("Pemain pertama harus 5 orang.", "err");
   if (data.pemain.some(p => !p.nama || !p.nomor)) return pesan("Nama dan nomor punggung harus diisi berpasangan.", "err");
+
+  if (!data.pemain.some(p => p.status === "Inti" && p.kiper)) return pesan("Pilih 1 kiper (GK) di pemain pertama.", "err");
 
   tombol.disabled = true;
   tombol.textContent = "Mengirim...";
