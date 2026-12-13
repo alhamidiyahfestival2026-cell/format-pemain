@@ -379,7 +379,7 @@ function blokTim(nama) {
 
     const kolomNama = sel(tr, p.nomor + ". " + p.nama, "kiri");
     const info = document.createElement("small");
-    info.textContent = p.status + " · Total G" + p.gol + " K" + p.kuning + " M" + p.merah;
+    info.textContent = (p.kiper ? "🧤 Kiper · " : "") + p.status + " · Total G" + p.gol + " K" + p.kuning + " M" + p.merah;
     kolomNama.append(info);
 
     ["gol", "kuning", "merah"].forEach(k => {
@@ -449,7 +449,8 @@ function renderRincian() {
 
   [...grup.values()].sort((a, b) => a[0].nomor - b[0].nomor).forEach(rows => {
     const blok = el("div", "pemain-rincian");
-    blok.append(el("h3", "", rows[0].nomor + ". " + rows[0].nama));
+    const gk = pemain.some(p => p.tim === pilih.value && p.kiper && Number(p.nomor) === Number(rows[0].nomor) && p.nama === rows[0].nama);
+    blok.append(el("h3", "", (gk ? "🧤 " : "") + rows[0].nomor + ". " + rows[0].nama));
 
     const tw = el("div", "table-wrap");
     const tabel = el("table");
@@ -533,6 +534,10 @@ const golDariLawan = t => bundirDariLawan(t).reduce((a, l) => a + Number(l.bundi
 
 function detailTim(anggota, bundir, hadiah) {
   const wrap = el("div");
+  wrap.append(el("div", "detail-judul", "🧤 Kiper (GK)"));
+  const kiper = anggota.filter(p => p.kiper);
+  if (!kiper.length) wrap.append(el("div", "detail-kosong", "Belum ditandai"));
+  kiper.forEach(p => wrap.append(el("div", "detail-item", p.nomor + ". " + p.nama + " — " + p.status)));
   [["⚽ Pencetak gol", "gol", "gol"], ["🟨 Kartu kuning", "kuning", "kartu"], ["🟥 Kartu merah", "merah", "kartu"]]
     .forEach(([judul, kunci, satuan]) => {
       wrap.append(el("div", "detail-judul", judul));
