@@ -20,7 +20,8 @@ module.exports = async (req, res) => {
     official,
     status: p.status === "Cadangan" ? "Cadangan" : "Inti",
     nama: String(p.nama || "").trim().slice(0, 40),
-    nomor: Number(p.nomor)
+    nomor: Number(p.nomor),
+    kiper: p.kiper === true
   }));
 
   if (rows.some(r => !r.nama || !Number.isInteger(r.nomor) || r.nomor < 0 || r.nomor > 99)) {
@@ -28,6 +29,9 @@ module.exports = async (req, res) => {
   }
   if (rows.filter(r => r.status === "Inti").length !== 5) {
     return res.status(200).json({ ok: false, error: "Pemain pertama harus 5 orang." });
+  }
+  if (rows.filter(r => r.status === "Inti" && r.kiper).length !== 1) {
+    return res.status(200).json({ ok: false, error: "Pilih 1 kiper (GK) di pemain pertama. Kalau kolom GK belum muncul, muat ulang halaman." });
   }
   if (rows.length > 14) return res.status(200).json({ ok: false, error: "Maksimal 14 pemain." });
 
