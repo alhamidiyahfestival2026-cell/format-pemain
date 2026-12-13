@@ -70,6 +70,12 @@ label.bundir-tim input { width: 90px; }
 tr.total td { font-weight: 700; background: #f4f8f6; }
 td.laga-teks { font-size: .78rem; }
 
+/* Walkover (WO) */
+.wo-box { margin-top: 12px; border: 1px solid #e0a3a0; background: #fdf0ef; border-radius: 8px; padding: 10px 12px; }
+.wo-box label { margin-bottom: 0; }
+.wo-box button.bahaya { background: #b3261e; color: white; }
+.cek.wo { color: #8f1d17; }
+
 /* Input hasil */
 .laga-info { background: #fff8e0; border-radius: 8px; padding: 10px; font-weight: 700; font-size: .9rem; }
 .tim-blok { margin-top: 14px; }
@@ -133,6 +139,18 @@ td.laga-teks { font-size: .78rem; }
 
       <div id="infoLaga" class="laga-info"></div>
 
+      <div class="wo-box">
+        <label id="pilihWOLabel">
+          Walkover (WO): tim mana yang WO?
+          <select id="timWO"></select>
+          <small>Tim yang WO kebobolan 3 gol, lawannya dapat 3 gol. Gol WO tidak masuk ke pemain mana pun.</small>
+        </label>
+        <div id="infoWO" class="detail-item"></div>
+        <button id="simpanWO" type="button" class="bahaya">Simpan WO (3-0)</button>
+        <button id="batalWO" type="button" class="secondary" hidden>Batalkan WO</button>
+      </div>
+
+      <div id="isiNormal">
       <div id="blokTim"></div>
 
       <label class="cek-baris">
@@ -147,6 +165,7 @@ td.laga-teks { font-size: .78rem; }
       </small>
 
       <button type="submit">Simpan Hasil</button>
+      </div>
       <button id="unduh" type="button" class="secondary" hidden>Unduh Hasil (.txt)</button>
     </section>
   </form>
@@ -160,6 +179,7 @@ td.laga-teks { font-size: .78rem; }
             <th class="kiri">Tim</th>
             <th>Main</th>
             <th>Gol</th>
+            <th>Kebobolan</th>
             <th>Kuning</th>
             <th>Merah</th>
             <th>Bundir</th>
@@ -168,7 +188,7 @@ td.laga-teks { font-size: .78rem; }
         <tbody id="rekap"></tbody>
       </table>
     </div>
-    <small>Tap nama tim untuk melihat pencetak gol dan pemain yang kena kartu. "Main" = pertandingan yang sudah lewat jamnya atau sudah dicatat, dari total jadwal tim.</small>
+    <small>Tap nama tim untuk melihat pencetak gol dan pemain yang kena kartu. "Main" = pertandingan yang sudah lewat jamnya atau sudah dicatat, dari total jadwal tim. "Kebobolan" dihitung dari riwayat hasil yang dicatat, termasuk WO.</small>
   </section>
 
   <section>
@@ -257,10 +277,88 @@ async function kirim(isi) {
   }
 
   pemain = hasil.pemain;
-  if (Array.isArray(hasil.tercatat)) tercatat = hasil.tercatat;
-  if (Array.isArray(hasil.log)) { log = hasil.log; adaLog = true; }
+  olahData(hasil);
   tampil();
   return hasil;
+}
+
+/* ---------- Walkover (WO) ---------- */
+
+// WO disimpan sebagai 3 "gol ke gawang sendiri" milik tim yang WO, dengan nama laga diawali "WO|".
+// Dengan begitu api/admin.js dan database tidak perlu diubah.
+const GOL_WO = 3;
+const AWALAN_WO = "WO|";
+const kunciWO = s => s.slice(0, 80 - AWALAN_WO.length).trim();
+const kunciLaga = m => idLaga(m).slice(0, 80).trim();
+const petaLaga = () => new Map(JADWAL.filter(m => !m.ket).map(m => [kunciLaga(m), m]));
+const adalahWO = teks => String(teks || "").startsWith(AWALAN_WO);
+const cariWO = m => log.find(l => l.wo && l.laga === kunciLaga(m));
+
+function lawanDari(l) {
+  const m = petaLaga().get(l.laga);
+  return !m ? null : m.a === l.tim ? m.b : m.b === l.tim ? m.a : null;
+}
+
+// Pisahkan baris WO dari log biasa. WO yang sudah dibatalkan (jumlahnya 0) dibuang.
+function olahData(hasil) {
+  if (Array.isArray(hasil.tercatat)) tercatat = hasil.tercatat.filter(x => !adalahWO(x));
+  if (!Array.isArray(hasil.log)) return;
+  adaLog = true;
+
+  const jumlah = new Map();
+  hasil.log.filter(l => adalahWO(l.laga)).forEach(l => {
+    const k = l.laga + "\n" + l.tim;
+    const d = jumlah.get(k) || { baris: l, total: 0 };
+    d.total += Number(l.bundir || 0);
+    jumlah.set(k, d);
+  });
+
+  const jadwalWO = JADWAL.filter(m => !m.ket);
+  const barisWO = [...jumlah.values()].filter(d => d.total > 0).map(d => {
+    const teks = d.baris.laga.slice(AWALAN_WO.length).trim();
+    const m = jadwalWO.find(x => kunciWO(idLaga(x)) === teks);
+    return { ...d.baris, laga: m ? kunciLaga(m) : teks, bundir: GOL_WO, wo: true };
+  });
+
+  log = hasil.log.filter(l => !adalahWO(l.laga)).concat(barisWO);
+  barisWO.forEach(l => { if (!tercatat.includes(l.laga)) tercatat.push(l.laga); });
+}
+
+const woKalah = t => log.filter(l => l.wo && l.tim === t);
+const woMenang = t => log.filter(l => l.wo && lawanDari(l) === t);
+
+function kebobolan(t) {
+  const peta = petaLaga();
+  return log.reduce((a, l) => {
+    if (l.tim === t) return a + Number(l.bundir || 0);      // bunuh diri & WO
+    const m = peta.get(l.laga);
+    const lawannya = m && (m.a === t || m.b === t) && (m.a === l.tim || m.b === l.tim);
+    return lawannya ? a + Number(l.gol || 0) : a;
+  }, 0);
+}
+
+// Tim dari data pemain, ditambah tim yang terlibat WO walaupun belum daftar pemain
+function daftarSemuaTim() {
+  const tim = new Set(pemain.map(p => p.tim));
+  log.filter(l => l.wo).forEach(l => {
+    tim.add(l.tim);
+    const lawan = lawanDari(l);
+    if (lawan) tim.add(lawan);
+  });
+  return [...tim].sort((a, b) => a.localeCompare(b, "id", { numeric: true, sensitivity: "base" }));
+}
+
+function renderWO(m) {
+  const wo = cariWO(m);
+  const pilih = $("timWO");
+  pilih.replaceChildren(new Option("-- Tidak ada WO --", ""), new Option(m.a, m.a), new Option(m.b, m.b));
+  $("pilihWOLabel").hidden = !!wo;
+  $("simpanWO").hidden = !!wo;
+  $("batalWO").hidden = !wo;
+  $("isiNormal").hidden = !!wo;
+  $("infoWO").textContent = wo
+    ? "⛔ " + wo.tim + " WO. " + lawanDari(wo) + " menang " + GOL_WO + "-0."
+    : "";
 }
 
 function sel(tr, teks, kelas) {
@@ -289,7 +387,9 @@ function barisJadwal(m) {
 
   const isi = el("span");
   isi.append(el("span", "lap", m.lap), document.createTextNode(m.a + " vs " + m.b));
-  if (tercatat.includes(idLaga(m))) isi.append(el("span", "cek", "✓ Sudah dicatat"));
+  const wo = cariWO(m);
+  if (wo) isi.append(el("span", "cek wo", "⛔ WO: " + wo.tim));
+  else if (tercatat.includes(idLaga(m))) isi.append(el("span", "cek", "✓ Sudah dicatat"));
   b.append(isi);
 
   b.addEventListener("click", () => pilihLaga(idx));
@@ -406,6 +506,7 @@ function renderInput() {
 
   $("blokTim").replaceChildren(blokTim(m.a), blokTim(m.b));
   $("tanpaKejadian").checked = false;
+  renderWO(m);
 }
 
 /* ---------- Rincian per pertandingan ---------- */
@@ -413,8 +514,7 @@ function renderInput() {
 function renderRincian() {
   const pilih = $("rincianTim");
   const dipilih = pilih.value;
-  const daftarTim = [...new Set(pemain.map(p => p.tim))]
-    .sort((a, b) => a.localeCompare(b, "id", { numeric: true, sensitivity: "base" }));
+  const daftarTim = daftarSemuaTim();
 
   pilih.replaceChildren(new Option("-- Pilih tim --", ""), ...daftarTim.map(t => new Option(t, t)));
   pilih.value = daftarTim.includes(dipilih) ? dipilih : "";
@@ -428,13 +528,15 @@ function renderRincian() {
     return;
   }
 
-  const semuaBaris = log.filter(l => l.tim === pilih.value);
+  const semuaBaris = log.filter(l => l.tim === pilih.value && !l.wo);
+  const kalahWO = woKalah(pilih.value);
+  const menangWO = woMenang(pilih.value);
   const tanpaPemain = l => l.nomor === null || l.nomor === undefined;
   const kosongLaga = semuaBaris.filter(l => tanpaPemain(l) && l.nama === "Tanpa gol/kartu");
   const bunuh = semuaBaris.filter(l => tanpaPemain(l) && l.nama !== "Tanpa gol/kartu");
   const baris = semuaBaris.filter(l => !tanpaPemain(l));
   const dariLawan = bundirDariLawan(pilih.value);
-  if (!semuaBaris.length && !dariLawan.length) {
+  if (!semuaBaris.length && !dariLawan.length && !kalahWO.length && !menangWO.length) {
     box.append(el("div", "info-kosong", "Belum ada pertandingan yang dicatat untuk tim ini."));
     return;
   }
@@ -478,6 +580,14 @@ function renderRincian() {
     box.append(blok);
   });
 
+  if (kalahWO.length || menangWO.length) {
+    const blok = el("div", "pemain-rincian");
+    blok.append(el("h3", "", "⛔ Walkover (WO)"));
+    kalahWO.forEach(l => blok.append(el("div", "detail-item", l.laga + " — tim ini WO, kebobolan " + GOL_WO + " gol")));
+    menangWO.forEach(l => blok.append(el("div", "detail-item", l.laga + " — lawan WO, dapat " + GOL_WO + " gol")));
+    box.append(blok);
+  }
+
   if (bunuh.length) {
     const blok = el("div", "pemain-rincian");
     blok.append(el("h3", "", "🙃 Gol bunuh diri (oleh tim ini)"));
@@ -505,27 +615,26 @@ function renderRincian() {
 // Jumlah pertandingan yang sudah dimainkan tim: "sudah/total"
 function mainTeks(tim) {
   const jadwal = jadwalTim(tim);
-  const dicatat = new Set(log.filter(l => l.tim === tim).map(l => l.laga));
   const sekarang = Date.now();
   let main = 0;
 
   jadwal.forEach(j => {
     const m = JADWAL.find(x => !x.ket && x.tgl === j.tgl && x.lap === j.lap && x.mulai === j.mulai);
     const lewat = new Date(j.tgl + "T" + j.selesai.replace(".", ":") + ":00").getTime() <= sekarang;
-    if (lewat || (m && dicatat.has(idLaga(m)))) main++;
+    if (lewat || (m && tercatat.includes(idLaga(m)))) main++;
   });
 
   return main + "/" + jadwal.length;
 }
 
-const bundirTim = t => log.filter(l => l.tim === t).reduce((a, l) => a + Number(l.bundir || 0), 0);
+const bundirTim = t => log.filter(l => l.tim === t && !l.wo).reduce((a, l) => a + Number(l.bundir || 0), 0);
 
 // Gol bunuh diri yang dilakukan LAWAN tim t (jadi gol untuk tim t): baris log {laga, bundir, ...}
 function bundirDariLawan(t) {
   const peta = new Map();
   JADWAL.forEach(m => { if (!m.ket) peta.set(idLaga(m).slice(0, 80), m); });
   return log.filter(l => {
-    if (!Number(l.bundir || 0)) return false;
+    if (l.wo || !Number(l.bundir || 0)) return false;
     const m = peta.get(l.laga);
     return m && (m.a === l.tim || m.b === l.tim) && (m.a === l.tim ? m.b : m.a) === t;
   });
@@ -557,8 +666,7 @@ function detailTim(anggota, bundir, hadiah) {
 }
 
 function renderRekap() {
-  const semuaTim = [...new Set(pemain.map(p => p.tim))]
-    .sort((a, b) => a.localeCompare(b, "id", { numeric: true, sensitivity: "base" }));
+  const semuaTim = daftarSemuaTim();
 
   $("rekap").replaceChildren();
 
@@ -573,7 +681,8 @@ function renderRekap() {
     const hadiah = golDariLawan(t);
     ["gol", "kuning", "merah"].forEach(k => {
       const total = anggota.reduce((a, p) => a + Number(p[k] || 0), 0);
-      sel(tr, k === "gol" ? total + hadiah : total);
+      sel(tr, k === "gol" ? total + hadiah + woMenang(t).length * GOL_WO : total);
+      if (k === "gol") sel(tr, kebobolan(t));
     });
     sel(tr, bundirTim(t));
 
@@ -586,8 +695,14 @@ function renderRekap() {
       const d = $("rekap").insertRow();
       d.className = "detail-tim";
       const td = d.insertCell();
-      td.colSpan = 6;
-      td.append(detailTim(anggota, bundirTim(t), golDariLawan(t)));
+      td.colSpan = 7;
+      const detail = detailTim(anggota, bundirTim(t), golDariLawan(t));
+      if (woKalah(t).length || woMenang(t).length) {
+        detail.append(el("div", "detail-judul", "⛔ Walkover (WO)"));
+        woKalah(t).forEach(l => detail.append(el("div", "detail-item", "WO lawan " + lawanDari(l) + " (kebobolan " + GOL_WO + ")")));
+        woMenang(t).forEach(l => detail.append(el("div", "detail-item", "Menang WO dari " + l.tim + " (dapat " + GOL_WO + " gol)")));
+      }
+      td.append(detail);
     }
   });
 }
@@ -753,6 +868,8 @@ $("catat").addEventListener("submit", e => {
   const m = terpilih === null ? null : JADWAL[terpilih];
   if (!m) return pesan("Pilih pertandingan dulu.", "err");
 
+  if (cariWO(m)) return pesan("Pertandingan ini WO. Batalkan WO dulu kalau mau mengisi hasil.", "err");
+
   let hasil = ambilHasil();
 
   if ($("tanpaKejadian").checked) {
@@ -783,6 +900,69 @@ $("catat").addEventListener("submit", e => {
       $("unduh").hidden = false;
     },
     "Hasil pertandingan berhasil disimpan."
+  );
+});
+
+$("simpanWO").addEventListener("click", e => {
+  const m = terpilih === null ? null : JADWAL[terpilih];
+  const tim = $("timWO").value;
+  if (!m) return pesan("Pilih pertandingan dulu.", "err");
+  if (!tim) return pesan("Pilih tim yang WO dulu.", "err");
+
+  const lawan = tim === m.a ? m.b : m.a;
+  const peringatan = tercatat.includes(idLaga(m))
+    ? "\n\nPERHATIAN: pertandingan ini sudah punya catatan gol/kartu. Gol WO akan DITAMBAHKAN ke catatan itu."
+    : "";
+  if (!confirm(tim + " dinyatakan WO.\n" + lawan + " menang " + GOL_WO + "-0. Simpan?" + peringatan)) return;
+
+  jalankan(
+    e.currentTarget,
+    async () => {
+      await kirim({ aksi: "ambil" });   // cek dulu, siapa tahu panitia lain sudah mencatat WO
+      if (cariWO(m)) throw new Error("Pertandingan ini sudah dicatat WO.");
+
+      await kirim({
+        aksi: "catat",
+        laga: (AWALAN_WO + idLaga(m)).slice(0, 80),
+        hasil: [{ tim, catatan: [], bundir: GOL_WO }]
+      });
+
+      hasilTerakhir = [
+        "HASIL PERTANDINGAN - AHA FEST 2026",
+        "Pertandingan: " + m.a + " vs " + m.b,
+        "Hari/tanggal: " + hariDari(m.tgl).nama,
+        "Lapangan: " + m.lap + " (" + jamTeks(m) + ")",
+        "Dicatat: " + new Date().toLocaleString("id-ID"),
+        "",
+        "WALKOVER (WO): " + tim,
+        "Skor: " + m.a + " " + (tim === m.a ? 0 : GOL_WO) + " - " + (tim === m.b ? 0 : GOL_WO) + " " + m.b
+      ].join("\n");
+      namaFileTerakhir = "hasil-wo-" + (m.tgl + "-" + m.lap + "-" + m.mulai).replace(/[^a-z0-9]+/gi, "-") + ".txt";
+      $("unduh").hidden = false;
+    },
+    "WO berhasil disimpan."
+  );
+});
+
+$("batalWO").addEventListener("click", e => {
+  const m = terpilih === null ? null : JADWAL[terpilih];
+  if (!m || !confirm("Batalkan WO pertandingan ini?")) return;
+
+  jalankan(
+    e.currentTarget,
+    async () => {
+      await kirim({ aksi: "ambil" });
+      const wo = cariWO(m);
+      if (!wo) throw new Error("WO sudah dibatalkan.");
+
+      await kirim({
+        aksi: "catat",
+        laga: (AWALAN_WO + idLaga(m)).slice(0, 80),
+        hasil: [{ tim: wo.tim, catatan: [], bundir: -GOL_WO }]
+      });
+      $("unduh").hidden = true;
+    },
+    "WO dibatalkan."
   );
 });
 
