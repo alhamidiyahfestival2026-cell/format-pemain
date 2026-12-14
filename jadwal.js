@@ -94,9 +94,9 @@ var _DATA = [
       ["13.00", "13.20", "#M7 SDN Cipedak 03 A vs MI Saadatul Mahabbah"],
       ["13.30", "13.50", "#M8 SDN Kukusan A vs MI PKP JIS B"],
       ["14.00", "14.20", "?QF1|SD Perempat Final 1 (QF1)|M1|M2"],
-      ["14.00", "14.20", "?QF2|SD Perempat Final 2 (QF2)|M3|M4"],
-      ["14.30", "14.50", "?QF3|SD Perempat Final 3 (QF3)|M5|M6"],
-      ["15.30", "15.50", "?QF4|SD Perempat Final 4 (QF4)|M7|M8"]
+      ["14.30", "14.50", "?QF2|SD Perempat Final 2 (QF2)|M3|M4"],
+      ["15.30", "15.50", "?QF3|SD Perempat Final 3 (QF3)|M5|M6"],
+      ["16.00", "16.20", "?QF4|SD Perempat Final 4 (QF4)|M7|M8"]
     ],
     WTC: [
       ["08.00", "11.50", "!!TIDAK BISA DIGUNAKAN"],
