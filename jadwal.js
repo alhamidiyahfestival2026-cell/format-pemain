@@ -6,6 +6,10 @@
 //   "Tim A vs Tim B"  -> pertandingan (bisa diisi hasilnya di admin)
 //   "!Keterangan"     -> info biasa (tidak bisa diisi), mis. Eval, Opening, Perempat Final
 //   "!!Keterangan"    -> info lapangan tidak dipakai (warna merah)
+//   "#M1 Tim A vs Tim B" -> pertandingan yang diberi id (M1), dipakai sebagai sumber babak gugur
+//   "?QF1|Judul|M1|M2"   -> pertandingan gugur: timnya terisi OTOMATIS dari pemenang M1 dan M2
+//                           (tambahan "|kalah" di ujung = diisi dari tim yang kalah, untuk juara 3)
+//                           Sebelum timnya pasti tampil sebagai info biasa; setelah pasti jadi bisa diisi hasilnya.
 // Pertandingan gugur yang timnya sudah ketahuan: ganti baris "!..." jadi "Tim A vs Tim B".
 var _DATA = [
   {
@@ -81,19 +85,18 @@ var _DATA = [
     tgl: "2026-12-14", hari: "Sen", tglPendek: "14 Des", nama: "Senin, 14 Desember 2026",
     SGH: [
       ["08.00", "08.50", "!OPENING CEREMONY"],
-      ["09.00", "09.20", "SD Kukusan B vs MI PKP A"],
-      ["09.30", "09.50", "SDIT Al-Hamidiyah vs SDN Meruyung"],
-      ["10.00", "10.20", "SDN Beji 3 vs SDN Mampang 2"],
-      ["10.30", "10.50", "SDN 01 Ciganjur vs SDN Cipedak 03 B"],
-      ["11.00", "11.20", "SDN Tanah Baru vs SDN Lenteng Agung"],
-      ["11.30", "11.50", "SDN Beji 6 vs SD Prestasi Global"],
-      ["13.00", "13.20", "SDN Cipedak 03 A vs MI Saadatul Mahabbah"],
-      ["13.30", "13.50", "SDN Kukusan A vs MI PKP JIS B"],
-      ["14.00", "14.20", "!SD Perempat Final 1 (QF1) & Perempat Final 2 (QF2)"],
-      ["14.30", "14.50", "!SD Perempat Final 3 (QF3: Pemenang M5 vs M6)"],
-      ["15.30", "15.50", "!SD Perempat Final 4 (QF4: Pemenang M7 vs M8)"],
-      ["16.00", "16.20", "!SD Semifinal 1 (SF1: Pemenang QF1 vs QF2)"],
-      ["16.30", "16.50", "!SD Semifinal 2 (SF2: Pemenang QF3 vs QF4)"]
+      ["09.00", "09.20", "#M1 SD Kukusan B vs MI PKP A"],
+      ["09.30", "09.50", "#M2 SDIT Al-Hamidiyah vs SDN Meruyung"],
+      ["10.00", "10.20", "#M3 SDN Beji 3 vs SDN Mampang 2"],
+      ["10.30", "10.50", "#M4 SDN 01 Ciganjur vs SDN Cipedak 03 B"],
+      ["11.00", "11.20", "#M5 SDN Tanah Baru vs SDN Lenteng Agung"],
+      ["11.30", "11.50", "#M6 SDN Beji 6 vs SD Prestasi Global"],
+      ["13.00", "13.20", "#M7 SDN Cipedak 03 A vs MI Saadatul Mahabbah"],
+      ["13.30", "13.50", "#M8 SDN Kukusan A vs MI PKP JIS B"],
+      ["14.00", "14.20", "?QF1|SD Perempat Final 1 (QF1)|M1|M2"],
+      ["14.00", "14.20", "?QF2|SD Perempat Final 2 (QF2)|M3|M4"],
+      ["14.30", "14.50", "?QF3|SD Perempat Final 3 (QF3)|M5|M6"],
+      ["15.30", "15.50", "?QF4|SD Perempat Final 4 (QF4)|M7|M8"]
     ],
     WTC: [
       ["08.00", "11.50", "!!TIDAK BISA DIGUNAKAN"],
@@ -109,8 +112,10 @@ var _DATA = [
   {
     tgl: "2026-12-15", hari: "Sel", tglPendek: "15 Des", nama: "Selasa, 15 Desember 2026",
     SGH: [
-      ["09.00", "09.20", "!Perebutan Juara 3 SD (Kalah SF1 vs Kalah SF2)"],
-      ["09.30", "09.50", "!GRAND FINAL SD (2x12 mnt kotor) + Penyerahan Medali SD"],
+      ["08.00", "08.20", "?SF1|SD Semifinal 1 (SF1)|QF1|QF2"],
+      ["08.30", "08.50", "?SF2|SD Semifinal 2 (SF2)|QF3|QF4"],
+      ["09.00", "09.20", "?JUARA3|Perebutan Juara 3 SD|SF1|SF2|kalah"],
+      ["09.30", "09.50", "?FINAL|GRAND FINAL SD (2x12 mnt kotor) + Penyerahan Medali SD|SF1|SF2"],
       ["10.00", "10.20", "SMPN 30 Depok B vs SMP Bina Didaktika"],
       ["10.30", "10.50", "SMPN 30 Depok A vs SMP Al-Hayyu Khazanah"],
       ["11.00", "11.20", "SMPN 5 Depok B vs SMPN 258 Jakarta"],
@@ -158,10 +163,21 @@ _DATA.forEach(function (h) {
     h[lap].forEach(function (r) {
       var m = { tgl: h.tgl, lap: lap, mulai: r[0], selesai: r[1], sesi: sesiDari(r[0]) };
       var teks = r[2];
-      if (teks.charAt(0) === "!") {
+      if (teks.charAt(0) === "?") {
+        // pertandingan gugur: tim diisi oleh isiGugur() dari pemenang babak sebelumnya
+        var q = teks.slice(1).split("|");
+        m.sid = q[0];
+        m.stage = q[1];
+        m.src = [q[2], q[3]];
+        m.kalah = q[4] === "kalah";
+        m.gugur = true;
+        m.ket = m.stage + ": " + (m.kalah ? "Kalah " : "Pemenang ") + q[2] + " vs " + (m.kalah ? "Kalah " : "Pemenang ") + q[3];
+      } else if (teks.charAt(0) === "!") {
         m.tutup = teks.indexOf("!!") === 0;
         m.ket = teks.replace(/^!+/, "");
       } else {
+        var idm = /^#(\S+)\s+/.exec(teks);
+        if (idm) { m.sid = idm[1]; teks = teks.slice(idm[0].length); }
         var p = teks.split(" vs ");
         m.a = p[0].trim();
         m.b = p[1].trim();
@@ -228,4 +244,37 @@ function ringkasJadwal(nama) {
     per[j.tgl].push(j.mulai);
   });
   return urut.map(function (t) { return hariDari(t).hari + " " + per[t].join(" & "); }).join(" · ");
+}
+
+// Isi tim pertandingan gugur dari pemenang babak sebelumnya.
+//   skor(m)   -> [skorA, skorB] atau null kalau belum ada hasil
+//   penang(m) -> nama pemenang adu penalti (kalau skor seri), atau ""
+// Pertandingan yang timnya belum pasti tetap berupa baris info (m.ket); kalau sudah pasti jadi pertandingan biasa.
+function isiGugur(skor, penang) {
+  var peta = {};
+  JADWAL.forEach(function (m) { if (m.sid) peta[m.sid] = m; });
+
+  function pemenang(r, kalah) {
+    if (r.ket || !r.a || !r.b) return "";
+    var s = skor(r), w = "";
+    if (s && s[0] !== s[1]) w = s[0] > s[1] ? r.a : r.b;
+    else if (s) { var p = penang(r); if (p === r.a || p === r.b) w = p; }
+    if (!w) return "";
+    return kalah ? (w === r.a ? r.b : r.a) : w;
+  }
+
+  // urutan JADWAL = urutan hari dan jam, jadi babak sebelumnya selalu terproses lebih dulu
+  JADWAL.forEach(function (m) {
+    if (!m.gugur) return;
+    var sisi = m.src.map(function (id) { var r = peta[id]; return r ? pemenang(r, m.kalah) : ""; });
+    if (sisi[0] && sisi[1]) {
+      m.a = sisi[0]; m.b = sisi[1];
+      delete m.ket;
+    } else {
+      delete m.a; delete m.b;
+      m.ket = m.stage + ": " + sisi.map(function (t, i) {
+        return t || ((m.kalah ? "Kalah " : "Pemenang ") + m.src[i]);
+      }).join(" vs ");
+    }
+  });
 }
