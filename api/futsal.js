@@ -24,18 +24,20 @@ function susunHasil(log) {
   log.forEach(l => {
     const mentah = String(l.laga || "").trim();
     const wo = mentah.startsWith("WO|");
-    const nama = wo ? mentah.slice(3).trim() : mentah;
+    const pn = mentah.startsWith("PEN|");   // pemenang adu penalti (disimpan seperti WO)
+    const nama = wo ? mentah.slice(3).trim() : pn ? mentah.slice(4).trim() : mentah;
     const p = LAGA.exec(nama);
     if (!p) return;
 
     let e = peta.get(nama);
     if (!e) {
-      e = { laga: nama, hari: p[1] || "12 Des", jam: p[3], a: p[4].trim(), b: p[5].trim(), wo: {}, t: {} };
+      e = { laga: nama, hari: p[1] || "12 Des", jam: p[3], a: p[4].trim(), b: p[5].trim(), wo: {}, pen: {}, t: {} };
       peta.set(nama, e);
     }
 
     // WO disimpan sebagai "gol bunuh diri" 3 milik tim yang WO (bisa dibatalkan dengan nilai minus)
     if (wo) { e.wo[l.tim] = (e.wo[l.tim] || 0) + (Number(l.bundir) || 0); return; }
+    if (pn) { e.pen[l.tim] = (e.pen[l.tim] || 0) + (Number(l.bundir) || 0); return; }
     if (l.tim !== e.a && l.tim !== e.b) return;
 
     const t = e.t[l.tim] || (e.t[l.tim] = { gol: 0, bundir: 0, pemain: new Map() });
@@ -69,6 +71,7 @@ function susunHasil(log) {
     hasil.push({
       laga: e.laga, hari: e.hari, jam: e.jam, a: e.a, b: e.b,
       sa: skorA, sb: skorB, wo: woTim,
+      pen: Object.keys(e.pen).find(k => e.pen[k] > 0) || null,   // pemenang adu penalti (kalau skor seri)
       ga: woTim ? [] : daftar(A), gb: woTim ? [] : daftar(B),
       oga: woTim ? 0 : Math.max(0, B.bundir),   // gol bunuh diri lawan yang masuk ke tim a
       ogb: woTim ? 0 : Math.max(0, A.bundir)    // gol bunuh diri lawan yang masuk ke tim b
@@ -102,4 +105,3 @@ module.exports = async (req, res) => {
     return res.status(200).json({ ok: false, error: "Gagal membaca database." });
   }
 };
-
