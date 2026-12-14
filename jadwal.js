@@ -115,7 +115,7 @@ var _DATA = [
       ["08.00", "08.20", "?SF1|SD Semifinal 1 (SF1)|QF1|QF2"],
       ["08.30", "08.50", "?SF2|SD Semifinal 2 (SF2)|QF3|QF4"],
       ["09.00", "09.20", "?JUARA3|Perebutan Juara 3 SD|SF1|SF2|kalah"],
-      ["09.30", "09.50", "?FINAL|GRAND FINAL SD (2x12 mnt kotor) + Penyerahan Medali SD|SF1|SF2"],
+      ["09.30", "09.54", "?FINAL|GRAND FINAL SD (2x12 mnt kotor) + Penyerahan Medali SD|SF1|SF2"],
       ["10.00", "10.20", "SMPN 30 Depok B vs SMP Bina Didaktika"],
       ["10.30", "10.50", "SMPN 30 Depok A vs SMP Al-Hayyu Khazanah"],
       ["11.00", "11.20", "SMPN 5 Depok B vs SMPN 258 Jakarta"],
