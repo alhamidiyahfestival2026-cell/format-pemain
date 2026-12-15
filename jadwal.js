@@ -109,24 +109,25 @@ var _DATA = [
       ["16.30", "16.50", "!Persiapan Day 4"]
     ]
   },
-  {
+    {
     tgl: "2026-12-15", hari: "Sel", tglPendek: "15 Des", nama: "Selasa, 15 Desember 2026",
     SGH: [
       ["08.00", "08.20", "SMPN 30 Depok B vs SMP Bina Didaktika"],
-      ["08.30", "08.50", "SMPN 30 Depok A vs SMP Al-Hayyu Khazanah"],
-      ["09.00", "09.20", "SMPN 5 Depok A vs SMPN 258 Jakarta"],
+      ["08.30", "08.50", "SMPN 242 Jakarta B vs SMP AL-Yusufiyah"],
+      ["09.00", "09.20", "SMP Prisma vs SMPN 21 Depok A"],
       ["09.30", "09.50", "SMPIF Al-Fikri Depok vs MTs Al-Khairiyah"],
-      ["10.00", "10.20", "SMP Prisma vs SMPN 21 Depok A"],
+      ["10.00", "10.20", "SMPN 5 Depok A vs SMPN 258 Jakarta"],
       ["10.30", "10.50", "SMPN 5 Depok B vs PP Nidzomul Karim"],
-      ["11.00", "11.20", "SMPN 21 Depok B vs SMPN 1 Depok A"],
-      ["11.30", "11.50", "SMPN 242 Jakarta B vs SMP AL-Yusufiyah"],
-      ["13.00", "13.20", "?SF1|SD Semifinal 1 (SF1)|QF1|QF2"],
-      ["13.30", "13.50", "?SF2|SD Semifinal 2 (SF2)|QF3|QF4"],
-      ["14.00", "14.20", "?JUARA3|Perebutan Juara 3 SD|SF1|SF2|kalah"],
-      ["14.30", "14.50", "?FINAL|GRAND FINAL SD (2x12 mnt kotor) + Penyerahan Medali SD|SF1|SF2"]
+      ["11.00", "11.20", "SMPN 30 Depok A vs SMP Al-Hayyu Khazanah"],
+      ["11.30", "11.50", "SMPN 21 Depok B vs SMPN 1 Depok A"],
+      ["13.00", "13.20", "SMPIT AL-HAMIDIYAH B vs SMP Al-Hayyu Khazanah"],
+      ["13.30", "13.50", "?SF1|SD Semifinal 1 (SF1)|QF1|QF2"],
+      ["14.00", "14.20", "?SF2|SD Semifinal 2 (SF2)|QF3|QF4"],
+      ["14.30", "14.50", "!Persiapan Final & Perebutan Juara 3"],
+      ["15.30", "15.50", "?JUARA3|Perebutan Juara 3 SD|SF1|SF2|kalah"],
+      ["16.00", "16.20", "?FINAL|GRAND FINAL SD (2x12 mnt kotor) + Penyerahan Medali SD|SF1|SF2"]
     ],
     WTC: [
-      ["08.00", "08.20", "SMPIT AL-HAMIDIYAH B vs SMP Al-Hayyu Khazanah"],
       ["08.30", "08.50", "SMAN 6 Depok B vs MA Al Amanah"],
       ["09.00", "09.20", "SMAN 9 Depok vs SMK Citra Negara"],
       ["09.30", "09.50", "SMK Setia Negara A vs SMA Al-Wildan 8 Islamic"],
@@ -135,8 +136,8 @@ var _DATA = [
       ["11.00", "11.20", "SMAN 9 Depok vs MA Islamiyah"],
       ["11.30", "11.50", "MAN 24 Jakarta B vs SMK 62 Jakarta"],
       ["13.00", "13.20", "SMK Setia Negara B vs SMK Citra Negara"],
-      ["13.30", "13.50", "MAN 24 Jakarta B vs SMA Bintara"],
-      ["14.00", "14.20", "MA Hidayatullah vs SMAIT Madinatul quran"],
+      ["13.30", "13.50", "MA Hidayatullah vs SMAIT Madinatul quran"],
+      ["14.00", "14.20", "MAN 24 Jakarta B vs SMA Bintara"],
       ["14.30", "14.50", "SMAI Dian Didaktika vs MA Al Amanah"]
     ]
   }
