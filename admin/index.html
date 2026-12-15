@@ -314,15 +314,30 @@ const adalahWO = teks => String(teks || "").startsWith(AWALAN_WO);
 const AWALAN_PEN = "PEN|";
 const adalahPen = teks => String(teks || "").startsWith(AWALAN_PEN);
 const kunciPen = m => (AWALAN_PEN + idLaga(m)).slice(0, 80).trim();
-const penangPen = m => pen[kunciPen(m)] || "";
+
+// Awalan stabil nama laga gugur, misal "SD Perempat Final 2 (QF2):".
+// Bagian setelah ":" (nama tim lawan) berubah begitu bagan terisi, jadi tidak dipakai untuk mencocokkan.
+const awalanLaga = m => {
+  const k = kunciLaga(m), i = k.indexOf(":");
+  return i > 0 ? k.slice(0, i + 1) : k;
+};
+// Baris log milik pertandingan m: cocok persis, atau (untuk laga gugur) cocok lewat awalan stabil
+const sebaris = (l, m) => l.laga === kunciLaga(m) || (!!m.gugur && String(l.laga).startsWith(awalanLaga(m)));
+
+const penangPen = m => {
+  if (pen[kunciPen(m)]) return pen[kunciPen(m)];
+  if (!m.gugur) return "";
+  const hit = Object.entries(pen).find(([k, tim]) =>
+    k.startsWith(AWALAN_PEN + awalanLaga(m)) && (tim === m.a || tim === m.b));
+  return hit ? hit[1] : "";
+};
 const cariWO = m => log.find(l => l.wo && l.laga === kunciLaga(m));
 
 // Skor satu pertandingan dari riwayat yang dicatat (sama dengan cara halaman klasemen menghitung). null = belum ada hasil.
 function skorLaga(m) {
-  const k = kunciLaga(m);
-  const wo = log.find(l => l.wo && l.laga === k);
+  const wo = log.find(l => l.wo && sebaris(l, m) && (l.tim === m.a || l.tim === m.b));
   if (wo) return wo.tim === m.a ? [0, GOL_WO] : [GOL_WO, 0];
-  const baris = log.filter(l => !l.wo && l.laga === k);
+  const baris = log.filter(l => !l.wo && sebaris(l, m) && (l.tim === m.a || l.tim === m.b));
   if (!baris.length) return null;
   const jumlah = (t, kolom) => Math.max(0, baris.filter(l => l.tim === t).reduce((a, l) => a + Number(l[kolom] || 0), 0));
   return [jumlah(m.a, "gol") + jumlah(m.b, "bundir"), jumlah(m.b, "gol") + jumlah(m.a, "bundir")];
