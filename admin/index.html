@@ -315,29 +315,28 @@ const AWALAN_PEN = "PEN|";
 const adalahPen = teks => String(teks || "").startsWith(AWALAN_PEN);
 const kunciPen = m => (AWALAN_PEN + idLaga(m)).slice(0, 80).trim();
 
-// Awalan stabil nama laga gugur, misal "SD Perempat Final 2 (QF2):".
-// Bagian setelah ":" (nama tim lawan) berubah begitu bagan terisi, jadi tidak dipakai untuk mencocokkan.
-const awalanLaga = m => {
-  const k = kunciLaga(m), i = k.indexOf(":");
-  return i > 0 ? k.slice(0, i + 1) : k;
+// Kunci stabil sebuah laga: bagian sebelum " - " (tanggal + lapangan + jam mulai), tanpa awalan WO| / PEN|
+const awalanKunci = s => String(s || "").replace(/^(WO|PEN)\|/, "").split(" - ")[0].trim();
+// Cocok kalau kuncinya sama (atau data lama tanpa tanggal, misal "SGH 11.00")
+const kunciSama = (teks, m) => {
+  const p = awalanKunci(teks), q = awalanKunci(kunciLaga(m));
+  return p === q || q.endsWith(" " + p);
 };
-// Baris log milik pertandingan m: cocok persis, atau (untuk laga gugur) cocok lewat awalan stabil
-const sebaris = (l, m) => l.laga === kunciLaga(m) || (!!m.gugur && String(l.laga).startsWith(awalanLaga(m)));
+// Baris log milik pertandingan m: timnya salah satu dari dua tim laga ini, dan namanya persis atau kuncinya sama
+const sebaris = (l, m) => (l.tim === m.a || l.tim === m.b) && (l.laga === kunciLaga(m) || kunciSama(l.laga, m));
 
 const penangPen = m => {
   if (pen[kunciPen(m)]) return pen[kunciPen(m)];
-  if (!m.gugur) return "";
-  const hit = Object.entries(pen).find(([k, tim]) =>
-    k.startsWith(AWALAN_PEN + awalanLaga(m)) && (tim === m.a || tim === m.b));
+  const hit = Object.entries(pen).find(([k, tim]) => (tim === m.a || tim === m.b) && kunciSama(k, m));
   return hit ? hit[1] : "";
 };
 const cariWO = m => log.find(l => l.wo && l.laga === kunciLaga(m));
 
-// Skor satu pertandingan dari riwayat yang dicatat (sama dengan cara halaman klasemen menghitung). null = belum ada hasil.
+// Skor satu pertandingan dari riwayat yang dicatat. null = belum ada hasil.
 function skorLaga(m) {
-  const wo = log.find(l => l.wo && sebaris(l, m) && (l.tim === m.a || l.tim === m.b));
+  const wo = log.find(l => l.wo && sebaris(l, m));
   if (wo) return wo.tim === m.a ? [0, GOL_WO] : [GOL_WO, 0];
-  const baris = log.filter(l => !l.wo && sebaris(l, m) && (l.tim === m.a || l.tim === m.b));
+  const baris = log.filter(l => !l.wo && sebaris(l, m));
   if (!baris.length) return null;
   const jumlah = (t, kolom) => Math.max(0, baris.filter(l => l.tim === t).reduce((a, l) => a + Number(l[kolom] || 0), 0));
   return [jumlah(m.a, "gol") + jumlah(m.b, "bundir"), jumlah(m.b, "gol") + jumlah(m.a, "bundir")];
