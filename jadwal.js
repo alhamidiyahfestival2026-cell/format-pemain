@@ -10,7 +10,7 @@
 //   "?QF1|Judul|M1|M2"   -> pertandingan gugur: timnya terisi OTOMATIS dari pemenang M1 dan M2
 //                           (tambahan "|kalah" di ujung = diisi dari tim yang kalah, untuk juara 3)
 //                           Sebelum timnya pasti tampil sebagai info biasa; setelah pasti jadi bisa diisi hasilnya.
-// Pertandingan gugur yang timnya sudah ketahuan: ganti baris "!..." jadi "Tim A vs Tim B".
+// Tim babak gugur yang mau diisi manual: tulis di TIM_MANUAL (di bawah jadwal).
 var _DATA = [
   {
     tgl: "2026-12-12", hari: "Sab", tglPendek: "12 Des", nama: "Sabtu, 12 Desember 2026",
@@ -143,6 +143,13 @@ var _DATA = [
   }
 ];
 
+// Tim babak gugur yang diisi manual. Ini mengalahkan pengisian otomatis.
+// Nama tim harus sama persis dengan nama di jadwal di atas, supaya data pemainnya muncul.
+var TIM_MANUAL = {
+  SF1: ["SDN Meruyung", "SDN Mampang 2"],
+  SF2: ["SDN Lenteng Agung", "SDN Cipedak 03 A"]
+};
+
 /* ------------------------------------------------------------------
    Di bawah ini tidak perlu diedit.
 ------------------------------------------------------------------ */
@@ -265,7 +272,7 @@ function isiGugur(skor, penang) {
   // urutan JADWAL = urutan hari dan jam, jadi babak sebelumnya selalu terproses lebih dulu
   JADWAL.forEach(function (m) {
     if (!m.gugur) return;
-    var sisi = m.src.map(function (id) { var r = peta[id]; return r ? pemenang(r, m.kalah) : ""; });
+    var sisi = TIM_MANUAL[m.sid] || m.src.map(function (id) { var r = peta[id]; return r ? pemenang(r, m.kalah) : ""; });
     if (sisi[0] && sisi[1]) {
       m.a = sisi[0]; m.b = sisi[1];
       delete m.ket;
