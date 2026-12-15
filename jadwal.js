@@ -121,11 +121,10 @@ var _DATA = [
       ["11.00", "11.20", "SMPN 30 Depok A vs SMP Al-Hayyu Khazanah"],
       ["11.30", "11.50", "SMPN 21 Depok B vs SMPN 1 Depok A"],
       ["13.00", "13.20", "SMPIT AL-HAMIDIYAH B vs SMP Al-Hayyu Khazanah"],
-      ["13.30", "13.50", "?SF1|SD Semifinal 1 (SF1)|QF1|QF2"],
-      ["14.00", "14.20", "?SF2|SD Semifinal 2 (SF2)|QF3|QF4"],
-      ["14.30", "14.50", "!Persiapan Final & Perebutan Juara 3"],
-      ["15.30", "15.50", "?JUARA3|Perebutan Juara 3 SD|SF1|SF2|kalah"],
-      ["16.00", "16.20", "?FINAL|GRAND FINAL SD (2x12 mnt kotor) + Penyerahan Medali SD|SF1|SF2"]
+      ["15.30", "15.50", "?SF1|SD Semifinal 1 (SF1)|QF1|QF2"],
+      ["16.00", "16.20", "?SF2|SD Semifinal 2 (SF2)|QF3|QF4"],
+      ["16.30", "16.50", "?JUARA3|Perebutan Juara 3 SD|SF1|SF2|kalah"],
+      ["17.00", "17.24", "?FINAL|GRAND FINAL SD (2x12 mnt kotor) + Penyerahan Piala SD|SF1|SF2"]
     ],
     WTC: [
       ["08.30", "08.50", "SMAN 6 Depok B vs MA Al Amanah"],
