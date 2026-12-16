@@ -17,6 +17,8 @@
 //   Contoh: "?SMP-QF1|8 Besar SMP-QF1|G:SMP:A:1|G:SMP:B:1"
 //   Anggota grup ada di GRUP_AHAFEST di bawah. Klasemen dihitung dari hasil yang diinput di admin.
 
+//   "=Nama Tim" = tim ditetapkan manual (tidak dihitung otomatis)
+
 // Anggota tiap grup (SMP dan SMA). Dipakai untuk menghitung klasemen dan mengisi 8 Besar otomatis.
 // Nama tidak peka huruf besar/kecil, tanda baca diabaikan.
 var GRUP_AHAFEST = {
@@ -181,7 +183,7 @@ var _DATA = [
       ["08.30", "08.50", "?SMA-QF1|8 Besar SMA-QF1|G:SMA:A:1|G:SMA:B:1"],
       ["09.00", "09.20", "?SMA-QF2|8 Besar SMA-QF2|G:SMA:C:1|G:SMA:D:1"],
       ["09.30", "09.50", "?SMA-QF3|8 Besar SMA-QF3|G:SMA:E:1|G:SMA:F:1"],
-      ["10.00", "10.20", "?SMA-QF4|8 Besar SMA-QF4|RU:SMA:1|RU:SMA:2"],
+      ["10.00", "10.20", "?SMA-QF4|8 Besar SMA-QF4|=SMAIT Madinatul quran|=SMK Prisma B"],
       ["10.30", "10.50", "?SMP-QF3|8 Besar SMP-QF3|G:SMP:E:1|G:SMP:F:1"],
       ["11.00", "11.20", "?SMP-QF4|8 Besar SMP-QF4|RU:SMP:1|RU:SMP:2"]
     ]
@@ -308,6 +310,7 @@ function ringkasJadwal(nama) {
 
 // Teks sumber tim: "G:SMP:A:1" -> "Juara Grup A", "RU:SMP:1" -> "Runner Up Terbaik 1", id laga -> "Pemenang QF1"
 function labelRef(ref, kalah) {
+  if (ref.charAt(0) === "=") return ref.slice(1);
   var p = ref.split(":");
   if (p[0] === "G") return (p[3] === "1" ? "Juara" : "Peringkat " + p[3]) + " Grup " + p[2];
   if (p[0] === "RU") return "Runner Up Terbaik " + p[2];
@@ -406,6 +409,7 @@ function tiketRunner(grup) {
   }
 
   function timDariRef(ref, kalah) {
+    if (ref.charAt(0) === "=") return ref.slice(1);   // tim ditetapkan manual
     var p = ref.split(":");
     if (p[0] === "G") {
       var t = tabelGrup(p[1], p[2]);
