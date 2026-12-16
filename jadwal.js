@@ -191,9 +191,6 @@ var _DATA = [
   {
     tgl: "2026-12-17", hari: "Kam", tglPendek: "17 Des", nama: "Kamis, 17 Desember 2026",
     SGH: [
-      ["08.00", "11.50", "!Jika hujan, pertandingan dipindahkan ke SGH"]
-    ],
-    WTC: [
       ["08.00", "08.20", "?SMP-SF1|SF1 SMP|SMP-QF1|SMP-QF2"],
       ["08.30", "08.50", "?SMP-SF2|SF2 SMP|SMP-QF3|SMP-QF4"],
       ["09.00", "09.20", "?SMA-SF1|SF1 SMA|SMA-QF1|SMA-QF2"],
@@ -202,7 +199,7 @@ var _DATA = [
       ["10.30", "10.50", "?SMP-FINAL|FINAL SMP|SMP-SF1|SMP-SF2"],
       ["11.00", "11.20", "?SMA-JUARA3|Perebutan 3 SMA|SMA-SF1|SMA-SF2|kalah"],
       ["11.30", "11.50", "?SMA-FINAL|FINAL SMA|SMA-SF1|SMA-SF2"]
-    ]
+    ],
   }
 ];
 
