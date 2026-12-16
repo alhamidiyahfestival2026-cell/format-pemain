@@ -15,11 +15,11 @@
 // 8 Besar SMP dan SMA: sumber tim bisa juara grup atau runner up terbaik, terisi OTOMATIS dari klasemen grup:
 //   "G:SMP:A:1" = juara Grup A SMP (angka terakhir = peringkat), "RU:SMP:1" = runner up terbaik 1 SMP.
 //   Contoh: "?SMP-QF1|8 Besar SMP-QF1|G:SMP:A:1|G:SMP:B:1"
-//   Anggota grup ada di GRUP di bawah. Klasemen dihitung dari hasil yang diinput di admin.
+//   Anggota grup ada di GRUP_AHAFEST di bawah. Klasemen dihitung dari hasil yang diinput di admin.
 
 // Anggota tiap grup (SMP dan SMA). Dipakai untuk menghitung klasemen dan mengisi 8 Besar otomatis.
 // Nama tidak peka huruf besar/kecil, tanda baca diabaikan.
-var GRUP = {
+var GRUP_AHAFEST = {
   SMP: {
     A: ["SMPN 5 Depok B", "SMPIT AL-HAMIDIYAH A", "PP Cendikia Amanah", "PP Nidzomul Karim"],
     B: ["SMPN 1 Depok B", "SMPIF Al-Fikri Depok", "SMP Tugu Ibu 1", "MTs Al-Khairiyah"],
@@ -320,7 +320,7 @@ function grupKunci(s) { return String(s).toLowerCase().replace(/[^a-z0-9]/g, "")
 //   skor(m)   -> [skorA, skorB] atau null kalau belum ada hasil
 //   penang(m) -> nama pemenang adu penalti (kalau skor seri), atau ""
 // Pertandingan yang timnya belum pasti tetap berupa baris info (m.ket); kalau sudah pasti jadi pertandingan biasa.
-function isiGugur(skor, penang) {
+function isiGugur(skor, penang, kartuLaga) {
   var peta = {};
   JADWAL.forEach(function (m) { if (m.sid) peta[m.sid] = m; });
 
@@ -333,60 +333,83 @@ function isiGugur(skor, penang) {
     return kalah ? (w === r.a ? r.b : r.a) : w;
   }
 
-  // kartu tim (untuk urutan runner up terbaik): diambil dari data pemain di halaman admin
-  function kartuTim(nama) {
-    var k = { y: 0, r: 0 };
-    if (typeof pemain === "undefined" || !Array.isArray(pemain)) return k;
-    pemain.forEach(function (p) {
-      if (grupKunci(p.tim) === grupKunci(nama)) { k.y += Number(p.kuning) || 0; k.r += Number(p.merah) || 0; }
-    });
-    return k;
+  // Poin, selisih gol, kartu kuning. Nama hanya urutan tampilan.
+  function banding(x,y) { return y.pts-x.pts || (y.gf-y.ga)-(x.gf-x.ga) || ((x.y ?? Infinity)===(y.y ?? Infinity) ? 0 : (x.y ?? Infinity)-(y.y ?? Infinity)) || x.nama.localeCompare(y.nama); }
+  function seri(x,y) { return x.pts===y.pts && x.gf-x.ga===y.gf-y.ga && (x.y==null || y.y==null || x.y===y.y); }
+  function kartu(m,t) { var y=kartuLaga ? kartuLaga(m,t) : null; return Number.isFinite(y) ? y : null; }
+// Dua tahap. Tetapkan posisi terakhir dari hasil lengkap, lalu hitung ulang empat tim lain sekali.
+function hitungGrup(anggota, laga) {
+  function hitung(k, kecuali) {
+    const s = {k, p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0,y:0};
+    for (const m of laga) {
+      if (!m.sc || (m.a!==k && m.b!==k)) continue;
+      const sisi = m.a===k ? 0 : 1;
+      if ((sisi ? m.a : m.b) === kecuali) continue;
+      const x=m.sc[sisi], z=m.sc[1-sisi], kartu=m.cards[sisi];
+      s.p++; s.gf+=x; s.ga+=z;
+      s.y = s.y==null || !Number.isInteger(kartu) ? null : s.y+kartu;
+      if (x>z) {s.w++; s.pts+=3;}
+      else if (x===z) {s.d++; s.pts++;}
+      else s.l++;
+    }
+    return s;
   }
-
-  // klasemen satu grup: poin, selisih gol, gol masuk, lalu nama. selesai = semua laga grup sudah ada skor
-  var cacheGrup = {};
-  function tabelGrup(jj, g) {
-    var kunci = jj + "|" + g;
-    if (cacheGrup[kunci]) return cacheGrup[kunci];
-    var st = {}, ada = 0, selesai = true;
-    GRUP[jj][g].forEach(function (t) { st[grupKunci(t)] = { nama: t, pts: 0, gf: 0, ga: 0 }; });
-    JADWAL.forEach(function (m) {
-      if (m.gugur || m.ket || !m.a || !m.b) return;
-      var A = st[grupKunci(m.a)], B = st[grupKunci(m.b)];
-      if (!A || !B) return;
-      ada++;
-      var s = skor(m);
-      if (!s) { selesai = false; return; }
-      A.gf += s[0]; A.ga += s[1]; B.gf += s[1]; B.ga += s[0];
-      if (s[0] > s[1]) A.pts += 3; else if (s[0] < s[1]) B.pts += 3; else { A.pts++; B.pts++; }
-    });
-    var urut = Object.keys(st).map(function (k) { return st[k]; }).sort(function (x, y) {
-      return y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || x.nama.localeCompare(y.nama);
-    });
-    return (cacheGrup[kunci] = { urut: urut, selesai: selesai && ada > 0 });
+  const urutkan=(a,b)=>b.pts-a.pts || (b.gf-b.ga)-(a.gf-a.ga) || (a.y??Infinity)-(b.y??Infinity) || 0;
+  const seri=(a,b)=>a.pts===b.pts && a.gf-a.ga===b.gf-b.ga && (a.y==null || b.y==null || a.y===b.y);
+  const mentah=anggota.map(k=>hitung(k)).sort(urutkan);
+  const bawah=mentah.at(-1), lima=anggota.length===5;
+  const pasti=lima && bawah.p===4 && !mentah.slice(0,4).some(s=>seri(s,bawah));
+  const atas=pasti ? mentah.slice(0,4).map(s=>({...hitung(s.k,bawah.k),lawan:bawah.k,asli:s})).sort(urutkan) : mentah;
+  const dasarPasti=!lima || pasti;
+  const juaraPasti=dasarPasti && !atas.slice(1).some(x=>seri(x,atas[0]));
+  const kandidat=atas.filter(x=>seri(x,atas[1]));
+  const tidakPasti=!juaraPasti || kandidat.length!==1;
+  atas.forEach((x,i)=>{x.rank=atas.findIndex(t=>seri(t,x))+1;});
+  const selesai=laga.length===anggota.length*(anggota.length-1)/2 && laga.every(m=>m.sc && m.ok)
+    && mentah.every(s=>s.p===anggota.length-1);
+  return {urut:pasti ? [...atas,{...bawah,terakhir:true,rank:5}] : atas,tidakPasti,selesai,dasarPasti,juaraPasti,kandidat};
+}
+// Satu wakil per grup. Seri yang tidak memengaruhi dua tiket tidak menahan QF4.
+function tiketRunner(grup) {
+  if(grup.length<2 || grup.some(t=>!t.selesai || !t.dasarPasti)) return null;
+  const beda=(a,b)=>b.pts-a.pts || (b.gf-b.ga)-(a.gf-a.ga);
+  const calon=grup.map(t=>t.urut[1]).sort((a,b)=>beda(a,b) || (a.y??Infinity)-(b.y??Infinity) || 0);
+  const batas=calon[1];
+  const seriBatas=x=>beda(batas,x)===0 && (x.y==null || batas.y==null || x.y===batas.y);
+  if(calon.slice(2).some(x=>seriBatas(x) || (beda(x,calon[0])===0 && (x.y==null || calon[0].y==null || x.y===calon[0].y)))) return null;
+  for(const t of grup) {
+    if(!t.tidakPasti) continue;
+    // Abaikan posisi yang belum pasti hanya jika semua kandidat pasti di bawah batas.
+    if(t.kandidat.some(x=>beda(x,batas)<0 || (beda(x,batas)===0 &&
+       (x.y==null || batas.y==null || x.y<=batas.y)))) return null;
   }
+  return calon.slice(0,2);
+}
 
-  // runner up terbaik: selisih gol terbanyak, lalu kartu kuning paling sedikit, lalu kartu merah paling sedikit
-  var cacheRU = {};
+
+  const cacheGrup={}, cacheRU={};
+  function tabelGrup(jj,g) {
+    const key=jj+'|'+g;
+    if(cacheGrup[key]) return cacheGrup[key];
+    const anggota=GRUP_AHAFEST[jj][g];
+    const nama=new Map(anggota.map(t=>[grupKunci(t),t]));
+    const laga=JADWAL.filter(m=>!m.ket&&!m.gugur&&nama.has(grupKunci(m.a))&&nama.has(grupKunci(m.b)))
+      .map(m=>({a:nama.get(grupKunci(m.a)),b:nama.get(grupKunci(m.b)),sc:skor(m),ok:true,cards:[kartu(m,m.a),kartu(m,m.b)]}));
+    const t=hitungGrup(anggota,laga);
+    t.urut.forEach(x=>x.nama=x.k);
+    return cacheGrup[key]=t;
+  }
   function runnerUp(jj) {
-    if (cacheRU[jj] !== undefined) return cacheRU[jj];
-    var gs = Object.keys(GRUP[jj]);
-    var semua = gs.every(function (g) { return tabelGrup(jj, g).selesai; });
-    if (!semua) return (cacheRU[jj] = null);
-    var daftar = gs.map(function (g) { return tabelGrup(jj, g).urut[1]; }).filter(Boolean);
-    daftar.sort(function (x, y) {
-      var kx = kartuTim(x.nama), ky = kartuTim(y.nama);
-      return (y.gf - y.ga) - (x.gf - x.ga) || kx.y - ky.y || kx.r - ky.r ||
-        y.pts - x.pts || y.gf - x.gf || x.nama.localeCompare(y.nama);
-    });
-    return (cacheRU[jj] = daftar);
+    if(cacheRU[jj]!==undefined) return cacheRU[jj];
+    const grup=Object.keys(GRUP_AHAFEST[jj]).map(g=>tabelGrup(jj,g));
+    return cacheRU[jj]=tiketRunner(grup);
   }
 
   function timDariRef(ref, kalah) {
     var p = ref.split(":");
     if (p[0] === "G") {
       var t = tabelGrup(p[1], p[2]);
-      var v = t.selesai ? t.urut[+p[3] - 1] : null;
+      var v = t.selesai && t.juaraPasti ? t.urut[+p[3] - 1] : null;
       return v ? v.nama : "";
     }
     if (p[0] === "RU") {
