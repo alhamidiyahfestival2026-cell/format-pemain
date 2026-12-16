@@ -200,6 +200,7 @@ var _DATA = [
       ["11.00", "11.20", "?SMA-JUARA3|Perebutan 3 SMA|SMA-SF1|SMA-SF2|kalah"],
       ["11.30", "11.50", "?SMA-FINAL|FINAL SMA|SMA-SF1|SMA-SF2"]
     ],
+    WTC: []
   }
 ];
 
