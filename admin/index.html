@@ -155,14 +155,16 @@ td.laga-teks { font-size: .78rem; }
       </div>
 
       <div class="pen-box" id="penBox" hidden>
-        <label id="pilihPenLabel">
-          Skor seri: siapa yang menang adu penalti?
-          <select id="timPen"></select>
-          <small>Pemenang otomatis maju ke babak berikutnya.</small>
-        </label>
-        <div id="infoPen" class="detail-item"></div>
-        <button id="simpanPen" type="button">Simpan Pemenang Penalti</button>
-        <button id="batalPen" type="button" class="secondary" hidden>Batalkan Pemenang Penalti</button>
+        <h2>Adu penalti</h2>
+        <div id="infoPen" aria-live="polite"></div>
+        <div id="pilihPenLabel">
+          <small>Masukkan jumlah tendangan yang berhasil untuk setiap tim. Gol penalti tidak masuk top skor.</small>
+          <label><span id="namaPenA"></span><input id="penA" type="number" min="0" max="99" step="1" inputmode="numeric" placeholder="Skor penalti"></label>
+          <label><span id="namaPenB"></span><input id="penB" type="number" min="0" max="99" step="1" inputmode="numeric" placeholder="Skor penalti"></label>
+          <strong id="prediksiPen" aria-live="polite"></strong>
+        </div>
+        <button id="simpanPen" type="button">Simpan Skor Penalti</button>
+        <button id="batalPen" type="button" class="secondary" hidden>Batalkan Hasil Penalti</button>
       </div>
 
       <div id="isiNormal">
@@ -294,7 +296,7 @@ async function kirim(isi) {
 
   pemain = hasil.pemain;
   olahData(hasil);
-  isiGugur(skorLaga, penangPen);   // tim perempat final, semifinal, dan final terisi dari pemenang
+  isiGugur(skorLaga, penangPen, kartuKuningLaga);   // tim perempat final, semifinal, dan final terisi dari pemenang
   tampil();
   return hasil;
 }
@@ -320,19 +322,34 @@ const awalanKunci = s => String(s || "").replace(/^(WO|PEN)\|/, "").split(" - ")
 // Cocok kalau kuncinya sama (atau data lama tanpa tanggal, misal "SGH 11.00")
 const kunciSama = (teks, m) => {
   const p = awalanKunci(teks), q = awalanKunci(kunciLaga(m));
-  return p === q || q.endsWith(" " + p);
+  const tanggal = x => /^(SGH|WTC) /.test(x) ? HARI[0].tglPendek + " " + x : x;
+  if (tanggal(p)!==tanggal(q)) return false;
+  if (!m.gugur) return true;
+  const pasangan=String(teks).split(" - ").slice(1).join(" - ").trim();
+  return pasangan===m.a+" vs "+m.b || pasangan===m.b+" vs "+m.a;
 };
 // Baris log milik pertandingan m: timnya salah satu dari dua tim laga ini, dan namanya persis atau kuncinya sama
 const sebaris = (l, m) => (l.tim === m.a || l.tim === m.b) && (l.laga === kunciLaga(m) || kunciSama(l.laga, m));
 
-const penangPen = m => {
-  if (pen[kunciPen(m)]) return pen[kunciPen(m)];
-  const hit = Object.entries(pen).find(([k, tim]) => (tim === m.a || tim === m.b) && kunciSama(k, m));
-  return hit ? hit[1] : "";
-};
+// PEN|4:3|<laga> dan PEN|<laga> lama. Gunakan kedua nama agar hasil tidak pindah pasangan.
+function dataPen(m) {
+  if (!m || m.ket) return null;
+  for (const [key,tim] of Object.entries(pen)) {
+    const prefix=key.match(/^PEN\|(?:(\d{1,2}):(\d{1,2})\|)?/);
+    if (!prefix || ![m.a,m.b].includes(tim)) continue;
+    if (key !== (prefix[0]+idLaga(m)).slice(0,80).trim()) continue;
+    return {key,tim,skor:prefix[1]==null ? null : [+prefix[1],+prefix[2]]};
+  }
+  return null;
+}
+const penangPen = m => dataPen(m)?.tim || "";
 const cariWO = m => log.find(l => l.wo && l.laga === kunciLaga(m));
 
 // Skor satu pertandingan dari riwayat yang dicatat. null = belum ada hasil.
+function kartuKuningLaga(m, tim) {
+  return Math.max(0, log.filter(l => !l.wo && sebaris(l,m) && l.tim === tim).reduce((s,l) => s + Number(l.kuning || 0), 0));
+}
+
 function skorLaga(m) {
   const wo = log.find(l => l.wo && sebaris(l, m));
   if (wo) return wo.tim === m.a ? [0, GOL_WO] : [GOL_WO, 0];
@@ -344,17 +361,28 @@ function skorLaga(m) {
 
 function renderPen(m) {
   const box = $("penBox");
-  const sk = m.gugur ? skorLaga(m) : null;
-  const menang = penangPen(m);
-  box.hidden = !(m.gugur && ((sk && sk[0] === sk[1]) || menang));
+  const sk=m.sid ? skorLaga(m) : null, hasil=dataPen(m);
+  const seri=sk && sk[0]===sk[1];
+  box.hidden=!m.sid || (!seri && !hasil);
   if (box.hidden) return;
-
-  const pilih = $("timPen");
-  pilih.replaceChildren(new Option("-- Pilih pemenang --", ""), new Option(m.a, m.a), new Option(m.b, m.b));
-  $("pilihPenLabel").hidden = !!menang;
-  $("simpanPen").hidden = !!menang;
-  $("batalPen").hidden = !menang;
-  $("infoPen").textContent = menang ? "🏆 " + menang + " menang adu penalti dan maju ke babak berikutnya." : "";
+  $("namaPenA").textContent=m.a;
+  $("namaPenB").textContent=m.b;
+  $("penA").value=$("penB").value=$("prediksiPen").textContent="";
+  $("pilihPenLabel").hidden=$("simpanPen").hidden=!!hasil;
+  $("batalPen").hidden=!hasil;
+  $("infoPen").textContent=(sk ? "Skor pertandingan "+sk.join("–")+" · " : "")+
+    (hasil ? (seri ? (hasil.skor ? "Penalti "+hasil.skor.join("–")+" · " : "")+hasil.tim+" menang." : "Skor berubah. Batalkan penalti lama.") : "Seri, lanjut adu penalti.");
+}
+function skorPenInput(){
+  const angka=[$("penA"),$("penB")].map(x=>x.valueAsNumber);
+  return angka.every(n=>Number.isInteger(n)&&n>=0&&n<=99)&&angka[0]!==angka[1] ? angka : null;
+}
+for(const id of ["penA","penB"]){
+  $(id).addEventListener("input",()=>{
+    const s=skorPenInput();
+    $("prediksiPen").textContent=s ? "Pemenang · "+$(s[0]>s[1]?"namaPenA":"namaPenB").textContent : "Isi dua skor berbeda, termasuk angka 0 bila perlu.";
+  });
+  $(id).addEventListener("keydown",e=>{if(e.key==="Enter")e.preventDefault();});
 }
 
 function lawanDari(l) {
@@ -577,9 +605,11 @@ function renderInput() {
     (tercatat.includes(idLaga(m)) ? "  ✓ sudah dicatat" : "");
 
   $("blokTim").replaceChildren(blokTim(m.a), blokTim(m.b));
+  if(m.sid && !skorLaga(m)) $("infoLaga").textContent+=" · Untuk adu penalti, simpan skor seri terlebih dahulu.";
   $("tanpaKejadian").checked = false;
   renderWO(m);
   renderPen(m);
+  $("simpanWO").disabled=!!dataPen(m);
 }
 
 /* ---------- Rincian per pertandingan ---------- */
@@ -862,7 +892,7 @@ $("keluar").addEventListener("click", () => {
   log = [];
   pen = {};
   adaLog = false;
-  isiGugur(skorLaga, penangPen);
+  isiGugur(skorLaga, penangPen, kartuKuningLaga);
   terbuka.clear();
   terpilih = null;
   filterLap = "Semua";
@@ -943,6 +973,7 @@ $("catat").addEventListener("submit", e => {
   const m = terpilih === null ? null : JADWAL[terpilih];
   if (!m) return pesan("Pilih pertandingan dulu.", "err");
 
+  if (dataPen(m)) return pesan("Batalkan penalti sebelum mengoreksi skor.", "err");
   if (cariWO(m)) return pesan("Pertandingan ini WO. Batalkan WO dulu kalau mau mengisi hasil.", "err");
 
   let hasil = ambilHasil();
@@ -1041,39 +1072,26 @@ $("batalWO").addEventListener("click", e => {
   );
 });
 
-$("simpanPen").addEventListener("click", e => {
-  const m = terpilih === null ? null : JADWAL[terpilih];
-  const tim = $("timPen").value;
-  if (!m || m.ket) return pesan("Pilih pertandingan dulu.", "err");
-  if (!tim) return pesan("Pilih tim pemenang adu penalti dulu.", "err");
-  if (!confirm(tim + " menang adu penalti dan akan maju ke babak berikutnya. Simpan?")) return;
-
-  jalankan(
-    e.currentTarget,
-    async () => {
-      await kirim({ aksi: "ambil" });   // cek dulu, siapa tahu panitia lain sudah mencatat
-      if (penangPen(m)) throw new Error("Pemenang adu penalti sudah dicatat.");
-      await kirim({ aksi: "catat", laga: kunciPen(m), hasil: [{ tim, catatan: [], bundir: 1 }] });
-    },
-    "Pemenang adu penalti disimpan."
-  );
-});
-
-$("batalPen").addEventListener("click", e => {
-  const m = terpilih === null ? null : JADWAL[terpilih];
-  if (!m || m.ket || !confirm("Batalkan pemenang adu penalti pertandingan ini?")) return;
-
-  jalankan(
-    e.currentTarget,
-    async () => {
-      await kirim({ aksi: "ambil" });
-      const tim = penangPen(m);
-      if (!tim) throw new Error("Pemenang adu penalti sudah dibatalkan.");
-      await kirim({ aksi: "catat", laga: kunciPen(m), hasil: [{ tim, catatan: [], bundir: -1 }] });
-    },
-    "Pemenang adu penalti dibatalkan."
-  );
-});
+async function ubahPen(batal,tombol) {
+  const idx=terpilih, m=JADWAL[idx];
+  if(!m?.sid || m.ket) return pesan("Pilih pertandingan gugur.","err");
+  const awal=idLaga(m), sk=skorLaga(m), lama=dataPen(m);
+  const nilai=skorPenInput();
+  if(batal && !lama) return pesan("Belum ada penalti.","err");
+  if(!batal && (lama || !sk || sk[0]!==sk[1] || !nilai))
+    return pesan("Simpan skor seri dulu, lalu isi dua skor penalti berbeda dari 0 sampai 99.","err");
+  const tim=batal?lama.tim:nilai[0]>nilai[1]?m.a:m.b;
+  const laga=batal?lama.key:"PEN|"+nilai.join(":")+"|"+awal;
+  if(!confirm(batal?"Batalkan hasil penalti "+tim+"? Periksa kembali babak berikutnya.":m.a+" "+nilai.join("–")+" "+m.b+" · "+tim+" menang adu penalti. Simpan?"))return;
+  await jalankan(tombol,async()=>{
+    await kirim({aksi:"ambil"});
+    if(terpilih!==idx || m.ket || awal!==idLaga(m) || String(sk)!==String(skorLaga(m)) ||
+      lama?.key!==dataPen(m)?.key || lama?.tim!==dataPen(m)?.tim) throw Error("Data berubah. Periksa laga lagi.");
+    await kirim({aksi:"catat",laga,hasil:[{tim,catatan:[],bundir:batal?-1:1}]});
+  },batal?"Hasil penalti dibatalkan.":"Hasil penalti disimpan.");
+}
+$("simpanPen").addEventListener("click",e=>ubahPen(false,e.currentTarget));
+$("batalPen").addEventListener("click",e=>ubahPen(true,e.currentTarget));
 
 $("unduh").addEventListener("click", () => {
   const blob = new Blob([hasilTerakhir], { type: "text/plain;charset=utf-8" });
